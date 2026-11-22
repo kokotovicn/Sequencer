@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:sequencer/services/audio_engine.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  AudioEngine engine = AudioEngine();
+  await engine.start();
+
   runApp(const MyApp());
 }
 
