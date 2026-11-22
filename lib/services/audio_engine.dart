@@ -12,6 +12,8 @@ const int sampleRate = 44100;
 const int bufferSize = 512;
 const int chunkFrames = 1024;
 
+const int layers = 4;
+
 const List<String> drumPaths = [
   'assets/sounds/kick.wav',
   'assets/sounds/snare.wav',
@@ -41,6 +43,10 @@ class AudioEngine {
       drumPaths.map((path) => rootBundle.load(path)).toList(),
     );
 
+    ByteData sounFontData = await rootBundle.load(
+      'assets/soundfont/GeneralUser-GS.sf2',
+    );
+
     ReceivePort receivePort = ReceivePort();
     Completer<void> completer = Completer<void>();
 
@@ -56,7 +62,7 @@ class AudioEngine {
       }
     });
 
-    Isolate.spawn(entry, (receivePort.sendPort, drumData));
+    await Isolate.spawn(entry, (receivePort.sendPort, sounFontData, drumData));
     await completer.future;
 
     stream = SoLoud.instance.setBufferStream(
@@ -85,5 +91,25 @@ class AudioEngine {
 
   void drumHit(int drum, int frame, {double volume = 1.0}) {
     _sendPort.send(PlayDrum(drum, volume, frame));
+  }
+
+  void noteOn(int channel, int key, int frame, int velocity) {
+    _sendPort.send(NoteOn(channel, key, frame, velocity));
+  }
+
+  void noteOff(int channel, int key, int frame) {
+    _sendPort.send(NoteOff(channel, key, frame));
+  }
+
+  void allNotesOff() {
+    _sendPort.send(AllNotesOff());
+  }
+
+  void selectPreset(int channel, int preset) {
+    _sendPort.send(SelectPreset(channel, preset));
+  }
+
+  void setChannelVolume(int channel, int volume) {
+    _sendPort.send(SetChannelVolume(channel, volume));
   }
 }

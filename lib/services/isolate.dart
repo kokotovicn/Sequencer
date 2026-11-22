@@ -1,7 +1,10 @@
+import 'dart:collection';
 import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:math';
 
+import 'package:dart_melty_soundfont/synthesizer.dart';
+import 'package:dart_melty_soundfont/synthesizer_settings.dart';
 import 'package:sequencer/services/audio_engine.dart';
 import 'package:sequencer/services/isolate_commands.dart';
 
@@ -44,11 +47,28 @@ Int16List readWav(ByteData data) {
   throw StateError('Data chunk not found');
 }
 
-void entry((SendPort, List<ByteData>) args) {
+void entry((SendPort, ByteData, List<ByteData>) args) {
   SendPort sendPort = args.$1;
-  List<ByteData> drumData = args.$2;
+  ByteData sounFontData = args.$2;
+  List<ByteData> drumData = args.$3;
 
   List<Int16List> drumSamples = drumData.map(readWav).toList();
+
+  Synthesizer synth = Synthesizer.loadByteData(
+    sounFontData,
+    SynthesizerSettings(sampleRate: sampleRate),
+  );
+
+  for (int i = 0; i < layers; i++) {
+    synth.processMidiMessage(
+      channel: i,
+      command: 0xB0,
+      data1: 0x07,
+      data2: 127,
+    );
+  }
+
+  SplayTreeMap<int, List<NoteCommand>> noteCommands = SplayTreeMap();
 
   int framesProduced = 0;
 
@@ -70,12 +90,56 @@ void entry((SendPort, List<ByteData>) args) {
         );
         break;
       case Render():
-        Uint8List chunk = renderChunk(framesProduced, drumVoices);
+        Uint8List chunk = renderChunk(
+          synth,
+          framesProduced,
+          noteCommands,
+          drumVoices,
+        );
         framesProduced += chunkFrames;
         sendPort.send(chunk);
         break;
+
+      case NoteCommand():
+        noteCommands[command.frame] ??= [];
+        noteCommands[command.frame]!.add(command);
+        break;
+
+      case AllNotesOff():
+        noteCommands.clear();
+        drumVoices.clear();
+        synth.noteOffAll();
+        break;
+
+      case SelectPreset():
+        synth.selectPreset(channel: command.channel, preset: command.preset);
+        break;
+
+      case SetChannelVolume():
+        synth.processMidiMessage(
+          channel: command.channel,
+          command: 0xB0,
+          data1: 0x07,
+          data2: command.volume,
+        );
+        break;
     }
   });
+}
+
+void applyCommand(Synthesizer synth, NoteCommand command) {
+  switch (command) {
+    case NoteOn():
+      synth.noteOn(
+        channel: command.channel,
+        key: command.key,
+        velocity: command.velocity,
+      );
+      break;
+    case NoteOff():
+      synth.noteOff(channel: command.channel, key: command.key);
+      break;
+  }
 }
 
 void mixDrums(Float32List mix, List<DrumVoice> drumVoices) {
@@ -93,12 +157,49 @@ void mixDrums(Float32List mix, List<DrumVoice> drumVoices) {
   drumVoices.removeWhere((voice) => voice.position >= voice.samples.length);
 }
 
-Uint8List renderChunk(int startFrame, List<DrumVoice> drumVoices) {
+Uint8List renderChunk(
+  Synthesizer synth,
+  int startFrame,
+  SplayTreeMap<int, List<NoteCommand>> pendingNotes,
+  List<DrumVoice> drumVoices,
+) {
   Float32List mix = Float32List(chunkFrames);
   mixDrums(mix, drumVoices);
 
+  final left = Float32List(chunkFrames);
+  final right = Float32List(chunkFrames);
+  final endFrame = startFrame + chunkFrames;
+
+  var done = 0;
+  while (pendingNotes.isNotEmpty && pendingNotes.firstKey()! < endFrame) {
+    final frame = pendingNotes.firstKey()!;
+    final commands = pendingNotes.remove(frame)!;
+
+    final offset = max(frame - startFrame, 0);
+    if (offset > done) {
+      synth.render(
+        Float32List.sublistView(left, done, offset),
+        Float32List.sublistView(right, done, offset),
+      );
+      done = offset;
+    }
+
+    for (final command in commands) {
+      applyCommand(synth, command);
+    }
+  }
+
+  if (done < chunkFrames) {
+    synth.render(
+      Float32List.sublistView(left, done),
+      Float32List.sublistView(right, done),
+    );
+  }
+
   Int16List output = Int16List(chunkFrames);
   for (int i = 0; i < mix.length; i++) {
+    mix[i] += (left[i] + right[i]) / 2;
+
     int sample = (mix[i] * scale * masterGain)
         .round()
         .clamp(int16min, int16max)
