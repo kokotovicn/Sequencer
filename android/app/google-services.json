@@ -1,0 +1,49 @@
+{
+  "project_info": {
+    "project_number": "397120930143",
+    "firebase_url": "https://sequencer-71e41-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "sequencer-71e41",
+    "storage_bucket": "sequencer-71e41.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:397120930143:android:95740756b69715eef9f6ea",
+        "android_client_info": {
+          "package_name": "com.dipl.sequencer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQWRMwN2hyyJ-7L1cFcI7j9QNH62jPOYo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:397120930143:android:a9ababa05d6f1bfff9f6ea",
+        "android_client_info": {
+          "package_name": "com.example.sequencer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQWRMwN2hyyJ-7L1cFcI7j9QNH62jPOYo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
