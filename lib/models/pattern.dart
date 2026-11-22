@@ -93,3 +93,10 @@ class Pattern {
 }
 
 num _number(Object? value, num fallback) => value is num ? value : fallback;
+
+class SongItem {
+  SongItem(this.pattern);
+
+  final Pattern pattern;
+  int repeats = 1;
+}
