@@ -73,4 +73,32 @@ class Transport {
 
   int _stepAtLoopFrame(int loopFrame) =>
       _grid.lastIndexWhere((frame) => frame <= loopFrame);
+
+  int _loopFrameOf(double position) {
+    if (position >= steps) return loopLength;
+
+    int step = position.floor();
+    int stepStartFrame = _grid[step];
+    int stepStartFrameLength = _grid[step + 1] - stepStartFrame;
+
+    return (stepStartFrame + (stepStartFrameLength * (position - step)))
+        .round();
+  }
+
+  int? frameInChunk(double position, int chunkStart, int chunkEnd) {
+    if (!isPlaying) return null;
+
+    int chunkLoopFrame = _loopFrameAt(chunkStart);
+    int target = _loopFrameOf(position);
+
+    int framesUntil = (target - chunkLoopFrame) % loopLength;
+    int frame = chunkStart + framesUntil;
+
+    return (frame < chunkEnd && frame >= chunkStart) ? frame : null;
+  }
+
+  int? loopEndInChunk() {
+    int frame = frameInChunk(steps.toDouble(), 0, loopLength) ?? loopLength;
+    return frame;
+  }
 }
