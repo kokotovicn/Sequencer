@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'audio_engine.dart';
 
 class Transport {
@@ -17,17 +19,17 @@ class Transport {
 
   set bpm(double value) {
     _bpm = value;
-    _buildGrid();
+    _rebuildGrid();
   }
 
   set swing(double value) {
     _swing = value;
-    _buildGrid();
+    _rebuildGrid();
   }
 
   set steps(int value) {
     _steps = value;
-    _buildGrid();
+    _rebuildGrid();
   }
 
   final List<int> _grid = [];
@@ -69,6 +71,28 @@ class Transport {
     _grid.add(frame.round());
   }
 
+  void _rebuildGrid() {
+    final start = _startFrame;
+    final now = _now();
+
+    if (start == null || now < start) {
+      _buildGrid();
+      return;
+    }
+
+    final loopFrame = _loopFrameAt(now);
+    final oldStep = _stepAtLoopFrame(loopFrame);
+    final stepProgress =
+        (loopFrame - _grid[oldStep]) / (_grid[oldStep + 1] - _grid[oldStep]);
+
+    _buildGrid();
+    final newStep = min(oldStep, steps - 1);
+    final newStepLength = _grid[newStep + 1] - _grid[newStep];
+    final newLoopFrame =
+        _grid[newStep] + (newStepLength * stepProgress).round();
+    _startFrame = now - newLoopFrame;
+  }
+
   int _loopFrameAt(int frame) => (frame - _startFrame!) % loopLength;
 
   int _stepAtLoopFrame(int loopFrame) =>
@@ -86,7 +110,8 @@ class Transport {
   }
 
   int? frameInChunk(double position, int chunkStart, int chunkEnd) {
-    if (!isPlaying) return null;
+    final start = _startFrame;
+    if (start == null) return null;
 
     int chunkLoopFrame = _loopFrameAt(chunkStart);
     int target = _loopFrameOf(position);
@@ -94,11 +119,12 @@ class Transport {
     int framesUntil = (target - chunkLoopFrame) % loopLength;
     int frame = chunkStart + framesUntil;
 
-    return (frame < chunkEnd && frame >= chunkStart) ? frame : null;
+    return (frame < chunkEnd && frame >= start) ? frame : null;
   }
 
-  int? loopEndInChunk() {
-    int frame = frameInChunk(steps.toDouble(), 0, loopLength) ?? loopLength;
+  int? loopEndInChunk(int chunkStart, int chunkEnd) {
+    int? frame = frameInChunk(0, chunkStart, chunkEnd);
+    if (frame == null || frame == _startFrame) return null;
     return frame;
   }
 }

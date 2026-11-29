@@ -29,6 +29,8 @@ class AudioEngine {
   int _chunksSent = 0;
   final int _maxInBuffer = 2 * chunkFrames;
 
+  void Function(int from, int to)? onChunk;
+
   int get framesProduced => _chunksSent * chunkFrames;
   int get framesConsumed =>
       (SoLoud.instance.getStreamTimeConsumed(stream) * sampleRate)
@@ -83,6 +85,7 @@ class AudioEngine {
 
   void _feed() {
     if (framesProduced - framesConsumed < _maxInBuffer) {
+      onChunk?.call(framesProduced, framesProduced + chunkFrames);
       _chunksSent++;
       _sendPort.send(Render());
     }
