@@ -4,6 +4,7 @@ import 'package:sequencer/models/note.dart';
 import 'package:sequencer/models/track.dart';
 import 'package:sequencer/services/audio_engine.dart';
 import 'package:sequencer/services/transport.dart';
+import 'package:sequencer/models/pattern.dart';
 
 import 'dart:math';
 
@@ -54,6 +55,14 @@ class SequencerProvider extends ChangeNotifier {
   double get bpm => _transport.bpm;
   double get swing => _transport.swing;
   int get steps => _transport.steps;
+
+  final List<Pattern> _song = [];
+  int? _songPosition;
+
+  int? get songPosition => _songPosition;
+  int get songLength => _song.length;
+  String? get songPatternName =>
+      _songPosition == null ? null : _song[_songPosition!].name;
 
   set bpm(double value) {
     _transport.bpm = value;
@@ -107,7 +116,67 @@ class SequencerProvider extends ChangeNotifier {
   void stop() {
     _transport.stop();
     _engine.allNotesOff();
+    _song.clear();
+    _songPosition = null;
     notifyListeners();
+  }
+
+  void playSong(List<Pattern> patterns) {
+    if (patterns.isEmpty) return;
+    stop();
+    _song.addAll(patterns);
+    _songPosition = 0;
+    _apply(patterns.first);
+    _transport.start(_engine.framesProduced);
+    notifyListeners();
+  }
+
+  Pattern snapshot(String name) => Pattern(
+    name: name,
+    tracks: [for (final track in tracks) track.copy()],
+    notes: [for (final note in notes) note.copy()],
+    bpm: bpm,
+    swing: swing,
+    accentVolume: _accentVolume,
+    instrument: instrument,
+    steps: steps,
+    scale: _scale,
+  );
+
+  void load(Pattern pattern) {
+    if (isPlaying) _engine.allNotesOff();
+    _apply(pattern);
+    notifyListeners();
+  }
+
+  void clear() {
+    if (isPlaying) _engine.allNotesOff();
+    for (int i = 0; i < tracks.length; i++) {
+      tracks[i] = Track(tracks[i].name, steps);
+    }
+    notes.clear();
+    notifyListeners();
+  }
+
+  void _apply(Pattern pattern) {
+    for (int i = 0; i < tracks.length; i++) {
+      tracks[i] = pattern.tracks[i].copy();
+    }
+    for (final layer in noteLayers) {
+      layer.clear();
+    }
+    notes.addAll([for (final note in pattern.notes) note.copy()]);
+
+    _transport.steps = pattern.steps;
+    _transport.bpm = pattern.bpm;
+    _transport.swing = pattern.swing;
+    _accentVolume = pattern.accentVolume;
+    _scale = pattern.scale;
+
+    for (int layer = 0; layer < layers; layer++) {
+      layerInstruments[layer] = layer == _mySlot ? pattern.instrument : 0;
+      _engine.selectPreset(layer, instruments[layerInstruments[layer]].$2);
+    }
   }
 
   void toggleStep(int track, int step) {
@@ -200,14 +269,59 @@ class SequencerProvider extends ChangeNotifier {
   }
 
   void _scheduleChunk(int chunkStart, int chunkEnd) {
+    final loopEnd = _songPosition == null
+        ? null
+        : _transport.loopEndInChunk(chunkStart, chunkEnd);
+
+    if (loopEnd == null) {
+      _scheduleRange(
+        _transport,
+        tracks,
+        noteLayers,
+        _accentVolume,
+        chunkStart,
+        chunkEnd,
+      );
+      return;
+    }
+
     _scheduleRange(
       _transport,
       tracks,
       noteLayers,
       _accentVolume,
       chunkStart,
-      chunkEnd,
+      loopEnd,
     );
+    _nextSongPattern(loopEnd);
+    if (isPlaying) {
+      _scheduleRange(
+        _transport,
+        tracks,
+        noteLayers,
+        _accentVolume,
+        loopEnd,
+        chunkEnd,
+      );
+    }
+  }
+
+  void _nextSongPattern(int frame) {
+    for (int layer = 0; layer < noteLayers.length; layer++) {
+      for (final note in noteLayers[layer]) {
+        _engine.noteOff(layer, note.key, frame);
+      }
+    }
+    _songPosition = _songPosition! + 1;
+    if (_songPosition == _song.length) {
+      _transport.stop();
+      _song.clear();
+      _songPosition = null;
+    } else {
+      _apply(_song[_songPosition!]);
+      _transport.start(frame);
+    }
+    notifyListeners();
   }
 
   void _scheduleRange(
