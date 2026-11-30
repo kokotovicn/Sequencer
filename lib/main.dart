@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sequencer/services/audio_engine.dart';
 import 'package:sequencer/providers/pattern_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
+import 'package:sequencer/providers/song_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:sequencer/screens/home_screen.dart';
 import 'package:sequencer/theme.dart';
@@ -17,6 +18,7 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => SequencerProvider(engine)),
         ChangeNotifierProvider(create: (_) => PatternProvider()),
+        ChangeNotifierProvider(create: (_) => SongProvider()),
       ],
       child: const MyApp(),
     ),

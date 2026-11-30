@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sequencer/screens/piano_roll_screen.dart';
 import 'package:sequencer/screens/sequencer_screen.dart';
+import 'package:sequencer/screens/song_mode_screen.dart';
 import 'package:sequencer/widgets/view_selector.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -15,7 +16,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const views = [AppView.sequencer, AppView.pianoRoll];
+    const views = [AppView.sequencer, AppView.pianoRoll, AppView.songMode];
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -31,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: switch (_view) {
                 AppView.pianoRoll => const PianoRollScreen(),
+                AppView.songMode => const SongModeScreen(),
                 _ => const SequencerScreen(),
               },
             ),
