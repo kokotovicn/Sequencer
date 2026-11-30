@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:sequencer/services/audio_engine.dart';
+import 'package:sequencer/providers/sequencer_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:sequencer/screens/home_screen.dart';
+import 'package:sequencer/theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -7,7 +11,12 @@ void main() async {
   AudioEngine engine = AudioEngine();
   await engine.start();
 
-  runApp(const MyApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => SequencerProvider(engine),
+      child: const MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -16,9 +25,23 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.deepPurple)),
-      home: const Scaffold(body: Center(child: Text('Hello, World!'))),
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        scaffoldBackgroundColor: AppTheme.pageBackground,
+        colorScheme: ColorScheme.fromSeed(seedColor: AppTheme.primary),
+      ),
+      home: const HomeScreen(),
     );
+  }
+}
+
+class SequencerScreen extends StatelessWidget {
+  const SequencerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final sequencerProvider = Provider.of<SequencerProvider>(context);
+    return Scaffold(body: Center(child: Text('Hello, World!')));
   }
 }
