@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:sequencer/providers/connection_provider.dart';
+import 'package:sequencer/providers/profile_provider.dart';
 import 'package:sequencer/screens/piano_roll_screen.dart';
 import 'package:sequencer/screens/sequencer_screen.dart';
+import 'package:sequencer/screens/setup_screen.dart';
 import 'package:sequencer/screens/song_mode_screen.dart';
+import 'package:sequencer/theme.dart';
 import 'package:sequencer/widgets/view_selector.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -16,7 +21,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const views = [AppView.sequencer, AppView.pianoRoll, AppView.songMode];
+    final profile = context.watch<ProfileProvider>().profile!;
+    final online = context.watch<ConnectionProvider>().online;
+    final views = AppView.values
+        .where((v) => v != AppView.classroom)
+        .toList();
+    final view = views.contains(_view) ? _view : AppView.sequencer;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -24,13 +34,35 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ViewSelector(
-              views: views,
-              current: _view,
-              onChanged: (v) => setState(() => _view = v),
+            Row(
+              children: [
+                Expanded(
+                  child: ViewSelector(
+                    views: views,
+                    current: view,
+                    onChanged: (v) => setState(() => _view = v),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 12, 16, 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!online) ...[
+                        const _OfflineBadge(),
+                        const SizedBox(width: 12),
+                      ],
+                      Text(
+                        '${profile.name} · ${roleLabel(profile.role)}',
+                        style: AppTheme.valueLabel,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             Expanded(
-              child: switch (_view) {
+              child: switch (view) {
                 AppView.pianoRoll => const PianoRollScreen(),
                 AppView.songMode => const SongModeScreen(),
                 _ => const SequencerScreen(),
@@ -38,6 +70,36 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _OfflineBadge extends StatelessWidget {
+  const _OfflineBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppTheme.danger.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.cloud_off, size: 14, color: AppTheme.danger),
+          SizedBox(width: 4),
+          Text(
+            'Offline',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.danger,
+            ),
+          ),
+        ],
       ),
     );
   }
