@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
 import 'package:sequencer/theme.dart';
 import 'package:sequencer/widgets/knob.dart';
+import 'package:sequencer/widgets/pattern_memory.dart';
 import 'package:sequencer/widgets/sequencer_grid.dart';
 import 'package:sequencer/widgets/transport_controls.dart';
 
@@ -19,6 +20,8 @@ class SequencerScreen extends StatelessWidget {
           TransportControls(),
           SizedBox(height: 14),
           _KnobRow(),
+          SizedBox(height: 14),
+          PatternMemory(),
           SizedBox(height: 14),
           SequencerGrid(),
         ],
