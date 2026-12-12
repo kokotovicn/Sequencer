@@ -11,8 +11,7 @@ import 'package:sequencer/theme.dart';
 import 'package:sequencer/widgets/transport_controls.dart';
 import 'package:sequencer/widgets/view_selector.dart';
 
-const _rowHeight = 44.0;
-const _cellWidth = 44.0;
+const _maxRowHeight = 44.0;
 const _labelWidth = 60.0;
 const _handleWidth = 12.0;
 const _ghostAlpha = 0.35;
@@ -29,6 +28,8 @@ class _PianoRollScreenState extends State<PianoRollScreen>
   late final Ticker _ticker;
   int? _playhead;
   bool _snap = true;
+  double _rowHeight = _maxRowHeight;
+  double _cellWidth = 44;
 
   List<int> _keys = [];
   List<int>? _dragKeys;
@@ -88,76 +89,78 @@ class _PianoRollScreenState extends State<PianoRollScreen>
     const inRoom = false;
     _keys = _dragKeys ?? _visibleKeys(sequencer);
 
-    return SingleChildScrollView(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: AppTheme.cardDecoration,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  runSpacing: 8,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const PlayButton(),
-                        const SizedBox(width: 12),
-                        Text(
-                          viewLabel(AppView.pianoRoll),
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w600,
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: AppTheme.cardDecoration,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: 8,
+                    children: [
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const PlayButton(),
+                          const SizedBox(width: 12),
+                          Text(
+                            viewLabel(AppView.pianoRoll),
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 16),
-                        TextButton.icon(
-                          onPressed: null,
-                          icon: const Icon(Icons.unfold_more),
-                          label: Text(instruments[sequencer.instrument].$1),
-                        ),
-                        if (!inRoom) ...[
                           const SizedBox(width: 16),
-                          DropdownButton<int>(
-                            value: sequencer.scale,
-                            underline: const SizedBox.shrink(),
-                            items: [
-                              for (var i = 0; i < scaleNames.length; i++)
-                                DropdownMenuItem(
-                                  value: i,
-                                  child: Text(scaleNames[i]),
-                                ),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) sequencer.scale = value;
-                            },
+                          TextButton.icon(
+                            onPressed: null,
+                            icon: const Icon(Icons.unfold_more),
+                            label: Text(instruments[sequencer.instrument].$1),
+                          ),
+                          if (!inRoom) ...[
+                            const SizedBox(width: 16),
+                            DropdownButton<int>(
+                              value: sequencer.scale,
+                              underline: const SizedBox.shrink(),
+                              items: [
+                                for (var i = 0; i < scaleNames.length; i++)
+                                  DropdownMenuItem(
+                                    value: i,
+                                    child: Text(scaleNames[i]),
+                                  ),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) sequencer.scale = value;
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const StepCountDropdown(),
+                          const SizedBox(width: 16),
+                          const Text('Snap to grid'),
+                          Switch(
+                            value: _snap,
+                            onChanged: (value) => setState(() => _snap = value),
                           ),
                         ],
-                      ],
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const StepCountDropdown(),
-                        const SizedBox(width: 16),
-                        const Text('Snap to grid'),
-                        Switch(
-                          value: _snap,
-                          onChanged: (value) => setState(() => _snap = value),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _grid(sequencer, inRoom),
-              ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(child: _grid(sequencer, inRoom)),
+                ],
+              ),
             ),
           ),
         ],
@@ -166,57 +169,64 @@ class _PianoRollScreenState extends State<PianoRollScreen>
   }
 
   Widget _grid(SequencerProvider sequencer, bool inRoom) {
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: AppTheme.cardBorder),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(
-            children: [
-              for (final key in _keys)
-                _rowLabel(key, inScale(sequencer.scale, key)),
-            ],
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: sequencer.steps * _cellWidth,
-                height: _keys.length * _rowHeight,
-                child: Stack(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _cellWidth = (constraints.maxWidth - _labelWidth - 2) / sequencer.steps;
+        _rowHeight = min(
+          _maxRowHeight,
+          (constraints.maxHeight - 2) / _keys.length,
+        );
+        return Align(
+          alignment: Alignment.topCenter,
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: AppTheme.cardBorder),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
                   children: [
-                    _background(sequencer),
-                    _tapLayer(sequencer),
-                    for (
-                      var layer = 0;
-                      layer < sequencer.noteLayers.length;
-                      layer++
-                    )
-                      if (layer != sequencer.mySlot)
-                        for (final note in sequencer.noteLayers[layer])
-                          if (_keys.contains(note.key))
-                            _ghostNote(note, AppTheme.layerColors[layer]),
-                    for (final note in sequencer.notes)
-                      if (_keys.contains(note.key))
-                        _note(
-                          sequencer,
-                          note,
-                          inRoom
-                              ? AppTheme.myLayer
-                              : AppTheme.noteColor(note.key),
-                        ),
-                    if (_playhead != null) _playheadBand(_playhead!),
+                    for (final key in _keys)
+                      _rowLabel(key, inScale(sequencer.scale, key)),
                   ],
                 ),
-              ),
+                SizedBox(
+                  width: sequencer.steps * _cellWidth,
+                  height: _keys.length * _rowHeight,
+                  child: Stack(
+                    children: [
+                      _background(sequencer),
+                      _tapLayer(sequencer),
+                      for (
+                        var layer = 0;
+                        layer < sequencer.noteLayers.length;
+                        layer++
+                      )
+                        if (layer != sequencer.mySlot)
+                          for (final note in sequencer.noteLayers[layer])
+                            if (_keys.contains(note.key))
+                              _ghostNote(note, AppTheme.layerColors[layer]),
+                      for (final note in sequencer.notes)
+                        if (_keys.contains(note.key))
+                          _note(
+                            sequencer,
+                            note,
+                            inRoom
+                                ? AppTheme.myLayer
+                                : AppTheme.noteColor(note.key),
+                          ),
+                      if (_playhead != null) _playheadBand(_playhead!),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -284,6 +294,7 @@ class _PianoRollScreenState extends State<PianoRollScreen>
 
   Widget _ghostNote(Note note, Color color) {
     return Positioned(
+      key: ValueKey('ghost ${note.id}'),
       left: note.start * _cellWidth,
       top: _keys.indexOf(note.key) * _rowHeight,
       width: note.duration * _cellWidth,
@@ -303,6 +314,7 @@ class _PianoRollScreenState extends State<PianoRollScreen>
 
   Widget _note(SequencerProvider sequencer, Note note, Color color) {
     return Positioned(
+      key: ValueKey(note.id),
       left: note.start * _cellWidth,
       top: _keys.indexOf(note.key) * _rowHeight,
       width: note.duration * _cellWidth,
