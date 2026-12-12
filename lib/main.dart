@@ -12,6 +12,7 @@ import 'package:sequencer/providers/song_provider.dart';
 import 'package:sequencer/screens/home_screen.dart';
 import 'package:sequencer/screens/setup_screen.dart';
 import 'package:sequencer/services/audio_engine.dart';
+import 'package:sequencer/services/clock_sync.dart';
 import 'package:sequencer/theme.dart';
 
 Future<void> main() async {
@@ -23,6 +24,9 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   final uid = await signIn();
   final connection = ConnectionProvider(signedIn: uid != null);
+
+  final clock = uid == null ? null : ClockSync(uid);
+  clock?.start();
 
   final profiles = ProfileProvider(uid: uid);
   await profiles.loadProfile();
