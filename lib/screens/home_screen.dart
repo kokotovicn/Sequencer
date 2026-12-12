@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sequencer/providers/connection_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
+import 'package:sequencer/screens/classroom_screen.dart';
 import 'package:sequencer/screens/piano_roll_screen.dart';
 import 'package:sequencer/screens/sequencer_screen.dart';
 import 'package:sequencer/screens/setup_screen.dart';
@@ -24,7 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final profile = context.watch<ProfileProvider>().profile!;
     final online = context.watch<ConnectionProvider>().online;
     final views = AppView.values
-        .where((v) => v != AppView.classroom)
+        .where((v) => online || v != AppView.classroom)
         .toList();
     final view = views.contains(_view) ? _view : AppView.sequencer;
 
@@ -63,9 +64,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             Expanded(
               child: switch (view) {
+                AppView.sequencer => const SequencerScreen(),
                 AppView.pianoRoll => const PianoRollScreen(),
                 AppView.songMode => const SongModeScreen(),
-                _ => const SequencerScreen(),
+                AppView.classroom => const ClassroomScreen(),
               },
             ),
           ],

@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sequencer/firebase_options.dart';
+import 'package:sequencer/providers/classroom_provider.dart';
 import 'package:sequencer/providers/connection_provider.dart';
 import 'package:sequencer/providers/pattern_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
@@ -26,6 +27,9 @@ Future<void> main() async {
   final profiles = ProfileProvider(uid: uid);
   await profiles.loadProfile();
 
+  final classroom = ClassroomProvider(uid);
+  await classroom.load();
+
   final sequencer = SequencerProvider(engine);
 
   runApp(
@@ -33,6 +37,7 @@ Future<void> main() async {
       providers: [
         ChangeNotifierProvider.value(value: connection),
         ChangeNotifierProvider.value(value: profiles),
+        ChangeNotifierProvider.value(value: classroom),
         ChangeNotifierProvider.value(value: sequencer),
         ChangeNotifierProvider(create: (_) => PatternProvider()),
         ChangeNotifierProvider(create: (_) => SongProvider()),
