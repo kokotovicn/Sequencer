@@ -7,11 +7,13 @@ import 'package:sequencer/models/scale.dart';
 import 'package:sequencer/models/shared_pattern.dart';
 import 'package:sequencer/providers/classroom_provider.dart';
 import 'package:sequencer/providers/exercise_provider.dart';
+import 'package:sequencer/providers/latency_provider.dart';
 import 'package:sequencer/providers/pattern_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
 import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
 import 'package:sequencer/theme.dart';
+import 'package:sequencer/widgets/room_bar.dart';
 
 String _levelName(ExerciseLevel level) => switch (level) {
   ExerciseLevel.easy => 'Easy',
@@ -155,6 +157,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     final code = context.read<ClassroomProvider>().activeCode!;
     final name = context.read<ProfileProvider>().profile!.name;
     final rooms = context.read<RoomProvider>();
+    final latency = context.read<LatencyProvider>();
     final messenger = ScaffoldMessenger.of(context);
 
     final result = await rooms.joinRoom(code, room, name);
@@ -167,6 +170,33 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                 : 'Could not join. Check the connection.',
           ),
         ),
+      );
+      return;
+    }
+
+    if (latency.measured || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Sound calibration'),
+        content: const Text(
+          'This device will now calibrate its sound. Turn your volume up and '
+          'make sure the room is quiet. Calibration takes about 5 seconds.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Start'),
+          ),
+        ],
+      ),
+    );
+
+    final error = await latency.calibrate();
+    if (error != null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(calibrationMessage(error))),
       );
     }
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sequencer/models/scale.dart';
+import 'package:sequencer/providers/latency_provider.dart';
 import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
 import 'package:sequencer/theme.dart';
@@ -12,6 +13,8 @@ class RoomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rooms = context.watch<RoomProvider>();
+    final latency = context.watch<LatencyProvider>();
+    final sequencer = context.watch<SequencerProvider>();
     final room = rooms.room;
     if (room == null) return const SizedBox.shrink();
 
@@ -53,9 +56,41 @@ class RoomBar extends StatelessWidget {
                 ),
             ],
           ),
-          OutlinedButton(
-            onPressed: rooms.leave,
-            child: const Text('Leave room'),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Speaker ${latency.measuredMs} ms',
+                style: AppTheme.valueLabel,
+              ),
+              TextButton(
+                onPressed: latency.calibrating || sequencer.isPlaying
+                    ? null
+                    : () async {
+                        final error = await latency.calibrate();
+                        if (error != null && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(calibrationMessage(error))),
+                          );
+                        }
+                      },
+                child: Text(latency.calibrating ? 'Listening…' : 'Calibrate'),
+              ),
+              IconButton(
+                onPressed: () => sequencer.changeDelay(-5),
+                icon: const Icon(Icons.remove),
+              ),
+              Text('Delay ${latency.delayMs} ms', style: AppTheme.valueLabel),
+              IconButton(
+                onPressed: () => sequencer.changeDelay(5),
+                icon: const Icon(Icons.add),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton(
+                onPressed: rooms.leave,
+                child: const Text('Leave room'),
+              ),
+            ],
           ),
         ],
       ),
@@ -135,3 +170,9 @@ class _LayerChip extends StatelessWidget {
     );
   }
 }
+
+String calibrationMessage(CalibrationError error) =>
+    error == CalibrationError.failed
+    ? 'Calibration failed. Turn the volume up, keep the room quiet and try again.'
+    : 'Microphone access is off. Allow it in Settings → Apps → sequencer → '
+          'Permissions → Microphone.';
