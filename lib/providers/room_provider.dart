@@ -101,6 +101,8 @@ class RoomProvider extends ChangeNotifier {
     _slotSub = _db.ref('$base/slots/$_slot').onValue.listen(_onSlot);
     _evictTimer = Timer.periodic(_checkEvery, (_) => _evictStale());
 
+    _sequencer.onEdit = _write;
+
     notifyListeners();
     return JoinResult.joined;
   }
@@ -140,6 +142,7 @@ class RoomProvider extends ChangeNotifier {
   }
 
   void _leaveLocally() {
+    _sequencer.onEdit = null;
     _slotSub?.cancel();
     _membersSub?.cancel();
     _evictTimer?.cancel();
@@ -306,5 +309,9 @@ class RoomProvider extends ChangeNotifier {
     if (slot != null) {
       _db.ref('$base/slots/$slot').remove();
     }
+  }
+
+  void _write(Map<String, Object?> changes) {
+    _db.ref('$_base/workspace').update(changes);
   }
 }

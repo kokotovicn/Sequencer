@@ -13,6 +13,7 @@ const _alpha = 0.04;
 const toleranceFrames = sampleRate * 5 ~/ 1000;
 const _maxNudgeFrames = sampleRate * 3 ~/ 1000;
 const _snapFrames = sampleRate * 30 ~/ 1000;
+const _leadMs = 500;
 
 class SequencerProvider extends ChangeNotifier {
   SequencerProvider(this._engine, this._clock) {
@@ -32,6 +33,8 @@ class SequencerProvider extends ChangeNotifier {
   int? _sharedAnchor;
   double _anchorError = 0;
   int _largeErrors = 0;
+
+  void Function(Map<String, Object?> changes)? onEdit;
 
   final List<Track> tracks = [
     Track(trackNames[0], 16),
@@ -97,6 +100,7 @@ class SequencerProvider extends ChangeNotifier {
       if (note.end > value) note.duration = value - note.start;
     }
     _transport.steps = value;
+    onEdit?.call(_workspace());
     notifyListeners();
   }
 
@@ -118,16 +122,33 @@ class SequencerProvider extends ChangeNotifier {
   set instrument(int value) {
     layerInstruments[_mySlot] = value;
     _engine.selectPreset(_mySlot, instruments[layerInstruments[_mySlot]].$2);
+    onEdit?.call({'layers/l$_mySlot/instrument': value});
     notifyListeners();
   }
 
   void play() {
     if (isPlaying) return;
-    _transport.start(_engine.framesProduced);
+
+    final now = _clock?.serverNowMicros;
+    if (onEdit != null && now != null) {
+      final start = now ~/ 1000 + _leadMs;
+      startAt(start);
+      onEdit?.call({
+        'transport/playing': true,
+        'transport/startAtServerMs': start,
+      });
+    } else {
+      _transport.start(_engine.framesProduced);
+    }
     notifyListeners();
   }
 
   void stop() {
+    _stopLocal();
+    onEdit?.call({'transport/playing': false});
+  }
+
+  void _stopLocal() {
     _transport.stop();
     _engine.allNotesOff();
     _song.clear();
@@ -162,6 +183,7 @@ class SequencerProvider extends ChangeNotifier {
   void load(Pattern pattern) {
     if (isPlaying) _engine.allNotesOff();
     _apply(pattern);
+    onEdit?.call(_workspace());
     notifyListeners();
   }
 
@@ -171,6 +193,7 @@ class SequencerProvider extends ChangeNotifier {
       tracks[i] = Track(tracks[i].name, steps);
     }
     notes.clear();
+    onEdit?.call(_workspace());
     notifyListeners();
   }
 
@@ -195,18 +218,62 @@ class SequencerProvider extends ChangeNotifier {
     }
   }
 
+  Map<String, Object?> _settings() => {
+    'transport/bpm': bpm,
+    'transport/swing': swing * 100,
+    'transport/stepCount': steps,
+    'transport/accentVolume': _accentVolume,
+    ..._movedStart(),
+  };
+
+  Map<String, Object?> _movedStart() {
+    final start = _startAtServerMs;
+    final shared = _sharedAnchor;
+    final anchor = _transport.startFrame;
+    if (start == null || shared == null || anchor == null) return {};
+    if (anchor == shared) return {};
+
+    _startAtServerMs = start + (anchor - shared) * 1000 ~/ sampleRate;
+    _sharedAnchor = anchor;
+    return {
+      'transport/playing': true,
+      'transport/startAtServerMs': _startAtServerMs,
+    };
+  }
+
+  void shareSettings() => onEdit?.call(_settings());
+
+  Map<String, Object?> _workspace() => {
+    ..._settings(),
+    'tracks': {
+      for (int i = 0; i < tracks.length; i++) 't$i': tracks[i].toJson(),
+    },
+    'layers/l$_mySlot/notes': {
+      for (final note in notes) note.id: note.toJson(),
+    },
+    'layers/l$_mySlot/instrument': instrument,
+  };
+
   void toggleStep(int track, int step) {
     tracks[track].toggleStep(step);
+    onEdit?.call({
+      'tracks/t$track/steps/s$step': tracks[track].steps[step],
+      'tracks/t$track/accents/s$step': tracks[track].accents[step],
+    });
     notifyListeners();
   }
 
   void toggleAccent(int track, int step) {
     tracks[track].toggleAccent(step);
+    onEdit?.call({
+      'tracks/t$track/accents/s$step': tracks[track].accents[step],
+    });
     notifyListeners();
   }
 
   void setTrackVolume(int track, double volume) {
     tracks[track].volume = volume;
+    onEdit?.call({'tracks/t$track/volume': volume});
     notifyListeners();
   }
 
@@ -248,14 +315,14 @@ class SequencerProvider extends ChangeNotifier {
     if (notes.any((note) => note.key == key && note.start == clampedStart)) {
       return;
     }
-    notes.add(
-      Note(
-        id: 'n${DateTime.now().microsecondsSinceEpoch}${_random.nextInt(1000)}',
-        key: key,
-        start: clampedStart,
-        duration: duration,
-      ),
+    final note = Note(
+      id: 'n${DateTime.now().microsecondsSinceEpoch}${_random.nextInt(1000)}',
+      key: key,
+      start: clampedStart,
+      duration: duration,
     );
+    notes.add(note);
+    onEdit?.call({'layers/l$_mySlot/notes/${note.id}': note.toJson()});
     notifyListeners();
   }
 
@@ -263,18 +330,21 @@ class SequencerProvider extends ChangeNotifier {
     _engine.noteOff(_mySlot, note.key, _engine.framesProduced);
     note.key = key;
     note.start = start.clamp(0.0, steps - note.duration);
+    onEdit?.call({'layers/l$_mySlot/notes/${note.id}': note.toJson()});
     notifyListeners();
   }
 
   void resizeNote(Note note, double duration) {
     _engine.noteOff(_mySlot, note.key, _engine.framesProduced);
     note.duration = duration.clamp(0.25, steps - note.start);
+    onEdit?.call({'layers/l$_mySlot/notes/${note.id}': note.toJson()});
     notifyListeners();
   }
 
   void removeNote(Note note) {
     _engine.noteOff(_mySlot, note.key, _engine.framesProduced);
     notes.remove(note);
+    onEdit?.call({'layers/l$_mySlot/notes/${note.id}': null});
     notifyListeners();
   }
 
