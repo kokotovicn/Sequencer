@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:sequencer/firebase_options.dart';
 import 'package:sequencer/providers/classroom_provider.dart';
 import 'package:sequencer/providers/connection_provider.dart';
+import 'package:sequencer/providers/exercise_provider.dart';
 import 'package:sequencer/providers/pattern_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
 import 'package:sequencer/providers/room_provider.dart';
@@ -37,6 +38,8 @@ Future<void> main() async {
 
   final sequencer = SequencerProvider(engine, clock);
 
+  final exercises = ExerciseProvider(sequencer, classroom);
+
   final rooms = RoomProvider(sequencer, connection, clock, uid);
 
   runApp(
@@ -46,6 +49,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: profiles),
         ChangeNotifierProvider.value(value: classroom),
         ChangeNotifierProvider.value(value: sequencer),
+        ChangeNotifierProvider.value(value: exercises),
         ChangeNotifierProvider.value(value: rooms),
         ChangeNotifierProvider(create: (_) => PatternProvider()),
         ChangeNotifierProvider(create: (_) => SongProvider()),
