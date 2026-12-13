@@ -55,6 +55,8 @@ class SequencerProvider extends ChangeNotifier {
   double _accentVolume = 1.5;
   int _scale = 0;
 
+  int? roomScale;
+
   int get mySlot => _mySlot;
   double get accentVolume => _accentVolume;
   int get scale => _scale;
@@ -185,7 +187,7 @@ class SequencerProvider extends ChangeNotifier {
     _transport.bpm = pattern.bpm;
     _transport.swing = pattern.swing;
     _accentVolume = pattern.accentVolume;
-    _scale = pattern.scale;
+    _scale = roomScale ?? pattern.scale;
 
     for (int layer = 0; layer < layers; layer++) {
       layerInstruments[layer] = layer == _mySlot ? pattern.instrument : 0;

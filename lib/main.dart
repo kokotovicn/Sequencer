@@ -7,6 +7,7 @@ import 'package:sequencer/providers/classroom_provider.dart';
 import 'package:sequencer/providers/connection_provider.dart';
 import 'package:sequencer/providers/pattern_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
+import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
 import 'package:sequencer/providers/song_provider.dart';
 import 'package:sequencer/screens/home_screen.dart';
@@ -36,6 +37,8 @@ Future<void> main() async {
 
   final sequencer = SequencerProvider(engine, clock);
 
+  final rooms = RoomProvider(sequencer, connection, clock, uid);
+
   runApp(
     MultiProvider(
       providers: [
@@ -43,6 +46,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: profiles),
         ChangeNotifierProvider.value(value: classroom),
         ChangeNotifierProvider.value(value: sequencer),
+        ChangeNotifierProvider.value(value: rooms),
         ChangeNotifierProvider(create: (_) => PatternProvider()),
         ChangeNotifierProvider(create: (_) => SongProvider()),
       ],
