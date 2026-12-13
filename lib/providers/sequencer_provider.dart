@@ -18,6 +18,7 @@ const _leadMs = 500;
 class SequencerProvider extends ChangeNotifier {
   SequencerProvider(this._engine, this._clock) {
     _transport = Transport(() => _engine.framesProduced);
+    _targetTransport = Transport(() => _engine.framesProduced);
     _engine.onChunk = _scheduleChunk;
 
     for (int i = 0; i < layers; i++) {
@@ -28,6 +29,7 @@ class SequencerProvider extends ChangeNotifier {
   final AudioEngine _engine;
   final ClockSync? _clock;
   late final Transport _transport;
+  late final Transport _targetTransport;
 
   int? _startAtServerMs;
   int? _sharedAnchor;
@@ -81,6 +83,10 @@ class SequencerProvider extends ChangeNotifier {
   String? get songPatternName =>
       _songPosition == null ? null : _song[_songPosition!].name;
 
+  Pattern? _target;
+
+  bool get isPlayingTarget => _target != null;
+
   set bpm(double value) {
     _transport.bpm = value;
     notifyListeners();
@@ -128,6 +134,7 @@ class SequencerProvider extends ChangeNotifier {
 
   void play() {
     if (isPlaying) return;
+    if (isPlayingTarget) stop();
 
     final now = _clock?.serverNowMicros;
     if (onEdit != null && now != null) {
@@ -150,11 +157,16 @@ class SequencerProvider extends ChangeNotifier {
 
   void _stopLocal() {
     _transport.stop();
+    _targetTransport.stop();
     _engine.allNotesOff();
     _song.clear();
     _songPosition = null;
     _startAtServerMs = null;
     _sharedAnchor = null;
+    if (_target != null) {
+      _target = null;
+      _engine.selectPreset(0, instruments[layerInstruments[0]].$2);
+    }
     notifyListeners();
   }
 
@@ -165,6 +177,17 @@ class SequencerProvider extends ChangeNotifier {
     _songPosition = 0;
     _apply(patterns.first);
     _transport.start(_engine.framesProduced);
+    notifyListeners();
+  }
+
+  void playTarget(Pattern target) {
+    stop();
+    _target = target;
+    _targetTransport.steps = target.steps;
+    _targetTransport.bpm = target.bpm;
+    _targetTransport.swing = target.swing;
+    _engine.selectPreset(0, instruments[target.instrument].$2);
+    _targetTransport.start(_engine.framesProduced);
     notifyListeners();
   }
 
@@ -455,6 +478,19 @@ class SequencerProvider extends ChangeNotifier {
 
   void _scheduleChunk(int chunkStart, int chunkEnd) {
     _correctAnchor(chunkStart);
+
+    final target = _target;
+    if (target != null) {
+      _scheduleRange(
+        _targetTransport,
+        target.tracks,
+        [target.notes],
+        target.accentVolume,
+        chunkStart,
+        chunkEnd,
+      );
+      return;
+    }
 
     final loopEnd = _songPosition == null
         ? null
