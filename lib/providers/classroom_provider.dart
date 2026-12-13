@@ -52,6 +52,12 @@ class ClassroomProvider extends ChangeNotifier {
 
   List<SharedPattern> get exercise => _exercise;
 
+  int _earned = 0;
+  Set<int> _own = {};
+
+  Set<int> get own => _own;
+  int get balance => _earned - 8 * _own.length;
+
   (double, int)? effort(String exerciseId) {
     return _effort[exerciseId];
   }
@@ -192,6 +198,8 @@ class ClassroomProvider extends ChangeNotifier {
     _exercise = [];
     _effort = {};
     _rated = {};
+    _earned = 0;
+    _own = {};
     _subscriptions.add(
       _db.ref("classrooms/$code/meta").onValue.listen(_onInfo),
     );
@@ -203,6 +211,9 @@ class ClassroomProvider extends ChangeNotifier {
     );
     _subscriptions.add(
       _db.ref("classrooms/$code/results").onValue.listen(_onResults),
+    );
+    _subscriptions.add(
+      _db.ref("classrooms/$code/wallets/$_uid").onValue.listen(_onWallet),
     );
     notifyListeners();
   }
@@ -355,5 +366,33 @@ class ClassroomProvider extends ChangeNotifier {
       );
     }
     return items;
+  }
+
+  Future<bool> buyInstrument(int index) async {
+    if (balance < 8) return false;
+    try {
+      await _db
+          .ref("classrooms/$_activeCode/wallets/$_uid/own/i$index")
+          .set(true)
+          .timeout(_timeoutDuration);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  void _onWallet(DatabaseEvent event) {
+    int points = 0;
+    for (final child in event.snapshot.child('earned').children) {
+      if (child.value is int) points += child.value as int;
+    }
+    Set<int> owned = {};
+    for (final child in event.snapshot.child('own').children) {
+      final index = int.tryParse(child.key!.substring(1));
+      if (index != null) owned.add(index);
+    }
+    _earned = points;
+    _own = owned;
+    notifyListeners();
   }
 }

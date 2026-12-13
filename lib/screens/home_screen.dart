@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sequencer/models/role.dart';
+import 'package:sequencer/providers/classroom_provider.dart';
 import 'package:sequencer/providers/connection_provider.dart';
 import 'package:sequencer/providers/exercise_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
@@ -55,6 +57,12 @@ class _HomeScreenState extends State<HomeScreen> {
         )
         .toList();
     final view = views.contains(_view) ? _view : AppView.sequencer;
+    final classroom = context.watch<ClassroomProvider>();
+    final balance =
+        profile.role == Role.student && classroom.activeCode != null;
+    final points = classroom.balance == 1
+        ? '1 point'
+        : '${classroom.balance} points';
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -81,7 +89,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(width: 12),
                       ],
                       Text(
-                        '${profile.name} · ${roleLabel(profile.role)}',
+                        balance
+                            ? '${profile.name} · ${roleLabel(profile.role)} · $points'
+                            : '${profile.name} · ${roleLabel(profile.role)}',
                         style: AppTheme.valueLabel,
                       ),
                     ],

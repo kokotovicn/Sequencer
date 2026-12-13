@@ -9,6 +9,7 @@ import 'package:sequencer/models/scale.dart';
 import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
 import 'package:sequencer/theme.dart';
+import 'package:sequencer/widgets/instrument_picker.dart';
 import 'package:sequencer/widgets/transport_controls.dart';
 import 'package:sequencer/widgets/view_selector.dart';
 
@@ -121,7 +122,13 @@ class _PianoRollScreenState extends State<PianoRollScreen>
                           ),
                           const SizedBox(width: 16),
                           TextButton.icon(
-                            onPressed: null,
+                            onPressed: () async {
+                              final picked = await showInstrumentPicker(
+                                context,
+                                sequencer.instrument,
+                              );
+                              if (picked != null) sequencer.instrument = picked;
+                            },
                             icon: const Icon(Icons.unfold_more),
                             label: Text(instruments[sequencer.instrument].$1),
                           ),
