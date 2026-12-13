@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sequencer/providers/connection_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
+import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/screens/classroom_screen.dart';
 import 'package:sequencer/screens/piano_roll_screen.dart';
 import 'package:sequencer/screens/sequencer_screen.dart';
 import 'package:sequencer/screens/setup_screen.dart';
 import 'package:sequencer/screens/song_mode_screen.dart';
 import 'package:sequencer/theme.dart';
+import 'package:sequencer/widgets/room_bar.dart';
 import 'package:sequencer/widgets/view_selector.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -21,11 +23,30 @@ class _HomeScreenState extends State<HomeScreen> {
   AppView _view = AppView.sequencer;
 
   @override
+  void initState() {
+    super.initState();
+    context.read<RoomProvider>().onEvicted = () {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'You were offline too long and were removed from the room.',
+          ),
+        ),
+      );
+    };
+  }
+
+  @override
   Widget build(BuildContext context) {
     final profile = context.watch<ProfileProvider>().profile!;
     final online = context.watch<ConnectionProvider>().online;
+    final inRoom = context.watch<RoomProvider>().room != null;
     final views = AppView.values
         .where((v) => online || v != AppView.classroom)
+        .where(
+          (v) => !inRoom || v == AppView.sequencer || v == AppView.pianoRoll,
+        )
         .toList();
     final view = views.contains(_view) ? _view : AppView.sequencer;
 
@@ -62,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+            const RoomBar(),
             Expanded(
               child: switch (view) {
                 AppView.sequencer => const SequencerScreen(),

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:sequencer/models/instruments.dart';
 import 'package:sequencer/models/note.dart';
 import 'package:sequencer/models/scale.dart';
+import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
 import 'package:sequencer/theme.dart';
 import 'package:sequencer/widgets/transport_controls.dart';
@@ -86,7 +87,7 @@ class _PianoRollScreenState extends State<PianoRollScreen>
   @override
   Widget build(BuildContext context) {
     final sequencer = context.watch<SequencerProvider>();
-    const inRoom = false;
+    final inRoom = context.watch<RoomProvider>().room != null;
     _keys = _dragKeys ?? _visibleKeys(sequencer);
 
     return Padding(

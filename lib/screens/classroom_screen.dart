@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sequencer/models/role.dart';
+import 'package:sequencer/models/scale.dart';
 import 'package:sequencer/providers/classroom_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
+import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/theme.dart';
 
 const _title = TextStyle(
@@ -58,6 +60,26 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     }
   }
 
+  Future<void> _joinRoom(int room) async {
+    final code = context.read<ClassroomProvider>().activeCode!;
+    final name = context.read<ProfileProvider>().profile!.name;
+    final rooms = context.read<RoomProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final result = await rooms.joinRoom(code, room, name);
+    if (result != JoinResult.joined) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            result == JoinResult.full
+                ? 'The room is full.'
+                : 'Could not join. Check the connection.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final teacher =
@@ -96,6 +118,25 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
             color: AppTheme.primary,
           ),
         ),
+        if (!teacher) ...[
+          const SizedBox(height: 24),
+          const Text('Rooms', style: AppTheme.sectionLabel),
+          const SizedBox(height: 8),
+          for (var room = 1; room <= scaleNames.length; room++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Text('${scaleNames[room - 1]} room'),
+                  const Spacer(),
+                  OutlinedButton(
+                    onPressed: () => _joinRoom(room),
+                    child: const Text('Join'),
+                  ),
+                ],
+              ),
+            ),
+        ],
         const SizedBox(height: 24),
         Text(
           'Students (${classroom.students.length})',

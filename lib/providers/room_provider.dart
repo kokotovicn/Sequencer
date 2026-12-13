@@ -41,6 +41,7 @@ class RoomProvider extends ChangeNotifier {
   String? _base;
   StreamSubscription<DatabaseEvent>? _membersSub;
   StreamSubscription<DatabaseEvent>? _slotSub;
+  StreamSubscription<DatabaseEvent>? _workspaceSub;
   List<RoomMember> _members = [];
   Pattern? _saved;
 
@@ -99,6 +100,10 @@ class RoomProvider extends ChangeNotifier {
 
     _membersSub = _db.ref('$base/members').onValue.listen(_onMembers);
     _slotSub = _db.ref('$base/slots/$_slot').onValue.listen(_onSlot);
+    _workspaceSub = _db
+        .ref('$base/workspace')
+        .onValue
+        .listen((event) => _sequencer.applyWorkspace(event.snapshot.value));
     _evictTimer = Timer.periodic(_checkEvery, (_) => _evictStale());
 
     _sequencer.onEdit = _write;
@@ -146,6 +151,7 @@ class RoomProvider extends ChangeNotifier {
     _slotSub?.cancel();
     _membersSub?.cancel();
     _evictTimer?.cancel();
+    _workspaceSub?.cancel();
     _memberRef?.onDisconnect().cancel();
     _sequencer.stop();
     _sequencer.mySlot = 0;
@@ -164,6 +170,7 @@ class RoomProvider extends ChangeNotifier {
     _base = null;
     _members.clear();
     _membersSub = null;
+    _workspaceSub = null;
     _slotSub = null;
     _evictTimer = null;
     notifyListeners();

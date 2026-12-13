@@ -254,6 +254,105 @@ class SequencerProvider extends ChangeNotifier {
     'layers/l$_mySlot/instrument': instrument,
   };
 
+  void applyWorkspace(Object? json) {
+    final workspace = json is Map ? json : {};
+    final settings = workspace['transport'];
+    if (settings is Map) {
+      final stepCount = settings['stepCount'];
+      final bpm = settings['bpm'];
+      final swing = settings['swing'];
+      final accentVolume = settings['accentVolume'];
+
+      if (stepCount is int &&
+          [8, 16, 32].contains(stepCount) &&
+          stepCount != steps) {
+        _transport.steps = stepCount;
+      }
+      if (bpm is num && bpm != this.bpm) _transport.bpm = bpm.toDouble();
+      if (swing is num && swing / 100 != this.swing) {
+        _transport.swing = swing / 100;
+      }
+      if (accentVolume is num) _accentVolume = accentVolume.toDouble();
+
+      _applyStart(settings);
+    }
+    applyTracks(workspace['tracks']);
+    final layersJson = workspace['layers'];
+    for (int layer = 0; layer < layers; layer++) {
+      applyLayer(layer, layersJson is Map ? layersJson['l$layer'] : null);
+    }
+  }
+
+  void _applyStart(Map settings) {
+    final playing = settings['playing'];
+    final start = settings['startAtServerMs'];
+
+    if (playing == false && isPlaying) {
+      _stopLocal();
+      return;
+    }
+    if (playing != true || start is! num) return;
+    if (isPlaying && start.toInt() == _startAtServerMs) return;
+
+    startAt(start.toInt());
+  }
+
+  void applyTracks(Object? json) {
+    for (int i = 0; i < tracks.length; i++) {
+      tracks[i] = Track.fromJson(
+        tracks[i].name,
+        steps,
+        json is Map ? json['t$i'] : null,
+      );
+    }
+    notifyListeners();
+  }
+
+  void applyLayer(int layer, Object? json) {
+    final data = json is Map ? json : {};
+
+    final value = data['instrument'];
+    final instrument = value is int && value >= 0 && value < instruments.length
+        ? value
+        : 0;
+    if (instrument != layerInstruments[layer]) {
+      layerInstruments[layer] = instrument;
+      _engine.selectPreset(layer, instruments[instrument].$2);
+    }
+
+    final incoming = <String, Note>{};
+    final notesJson = data['notes'];
+    if (notesJson is Map) {
+      for (final entry in notesJson.entries) {
+        final value = entry.value;
+        if (value is! Map) continue;
+        final note = Note.fromJson('${entry.key}', value, steps);
+        if (note != null) incoming[note.id] = note;
+      }
+    }
+
+    final notes = noteLayers[layer];
+    final frame = _engine.framesProduced;
+    for (final note in [...notes]) {
+      final update = incoming.remove(note.id);
+      if (update == null) {
+        _engine.noteOff(layer, note.key, frame);
+        notes.remove(note);
+        continue;
+      }
+      if (update.key != note.key ||
+          update.start != note.start ||
+          update.duration != note.duration) {
+        _engine.noteOff(layer, note.key, frame);
+        note.key = update.key;
+        note.start = update.start;
+        note.duration = update.duration;
+      }
+    }
+    notes.addAll(incoming.values);
+    notifyListeners();
+  }
+
   void toggleStep(int track, int step) {
     tracks[track].toggleStep(step);
     onEdit?.call({
