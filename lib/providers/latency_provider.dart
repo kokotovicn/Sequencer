@@ -9,7 +9,7 @@ enum CalibrationError { noMicrophone, failed }
 class LatencyProvider extends ChangeNotifier {
   LatencyProvider(this._engine);
 
-  static const minDelayMs = -200;
+  static const minDelayMs = -300;
   static const maxDelayMs = 300;
 
   final AudioEngine _engine;

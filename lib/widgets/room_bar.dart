@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sequencer/providers/connection_provider.dart';
 import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/providers/latency_provider.dart';
@@ -16,6 +18,7 @@ class RoomBar extends StatelessWidget {
     final rooms = context.watch<RoomProvider>();
     final latency = context.watch<LatencyProvider>();
     final sequencer = context.watch<SequencerProvider>();
+    final connection = context.watch<ConnectionProvider>();
     final room = rooms.room;
     if (room == null) return const SizedBox.shrink();
 
@@ -80,6 +83,13 @@ class RoomBar extends StatelessWidget {
                 onPressed: () => sequencer.changeDelay(5),
                 icon: const Icon(Icons.add),
               ),
+              if (kDebugMode)
+                IconButton(
+                  key: const Key('cutConnection'),
+                  onPressed: connection.toggleCut,
+                  icon: Icon(connection.cut ? Icons.cloud_off : Icons.cloud),
+                  color: connection.cut ? Colors.red : null,
+                ),
               const SizedBox(width: 12),
               OutlinedButton(onPressed: rooms.leave, child: Text(s.leaveRoom)),
             ],

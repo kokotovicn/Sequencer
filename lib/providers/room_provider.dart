@@ -24,6 +24,7 @@ enum JoinResult { joined, full, failed }
 
 class RoomProvider extends ChangeNotifier {
   RoomProvider(this._sequencer, this._connection, this._clock, this._uid) {
+    _wasOnline = _connection.online;
     _connection.addListener(_onConnection);
   }
 
@@ -44,6 +45,7 @@ class RoomProvider extends ChangeNotifier {
   StreamSubscription<DatabaseEvent>? _workspaceSub;
   List<RoomMember> _members = [];
   Pattern? _saved;
+  bool _wasOnline = false;
 
   int? get room => _room;
   int? get mySlot => _slot;
@@ -227,10 +229,14 @@ class RoomProvider extends ChangeNotifier {
   }
 
   Future<void> _onConnection() async {
+    final online = _connection.online;
+    if (online == _wasOnline) return;
+    _wasOnline = online;
+
     final memberRef = _memberRef;
     final base = _base;
     if (memberRef == null || base == null) return;
-    if (!_connection.online) return;
+    if (!online) return;
 
     try {
       final slot = (await _db.ref('$base/slots/$_slot').get().timeout(_timeout))
@@ -245,6 +251,13 @@ class RoomProvider extends ChangeNotifier {
       await memberRef
           .set({'name': _name, 'online': true, 'slot': _slot})
           .timeout(_timeout);
+
+      final workspace = await _db
+          .ref('$base/workspace')
+          .get()
+          .timeout(_timeout);
+      if (_memberRef != memberRef) return;
+      _sequencer.applyWorkspace(workspace.value);
     } catch (e) {
       debugPrint('reconnect failed: $e');
     }
@@ -319,6 +332,7 @@ class RoomProvider extends ChangeNotifier {
   }
 
   void _write(Map<String, Object?> changes) {
+    if (!_connection.online) return;
     _db.ref('$_base/workspace').update(changes);
   }
 }
