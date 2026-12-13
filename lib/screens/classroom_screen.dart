@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sequencer/models/exercise_level.dart';
+import 'package:sequencer/models/pattern.dart';
 import 'package:sequencer/models/role.dart';
 import 'package:sequencer/models/scale.dart';
+import 'package:sequencer/models/shared_pattern.dart';
 import 'package:sequencer/providers/classroom_provider.dart';
 import 'package:sequencer/providers/exercise_provider.dart';
+import 'package:sequencer/providers/pattern_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
 import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
@@ -78,6 +81,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
 
   Future<void> _publish() async {
     final profile = context.read<ProfileProvider>().profile!;
+    final teacher = profile.role == Role.teacher;
     final classroom = context.read<ClassroomProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final pattern = context.read<SequencerProvider>().snapshot('');
@@ -91,12 +95,12 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
 
     final details = await showDialog<(String, String, ExerciseLevel)>(
       context: context,
-      builder: (_) => const _PublishDialog(),
+      builder: (_) => _PublishDialog(teacher: teacher),
     );
     if (details == null || !mounted) return;
 
     final ok = await classroom.publish(
-      'exercises',
+      teacher ? 'exercises' : 'shared',
       details.$1,
       details.$2,
       details.$3,
@@ -108,9 +112,42 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          ok ? 'Exercise published.' : 'Could not publish. Check the connection.',
+          !ok
+              ? 'Could not publish. Check the connection.'
+              : teacher
+              ? 'Exercise published.'
+              : 'Pattern shared.',
         ),
       ),
+    );
+  }
+
+  void _load(SharedPattern shared) {
+    final memory = context.read<PatternProvider>();
+    final own = context.read<ClassroomProvider>().own;
+    final pattern = shared.pattern;
+    final instrument =
+        pattern.instrument < 8 || own.contains(pattern.instrument)
+        ? pattern.instrument
+        : 0;
+    final name = memory.buildName('${shared.byName}: ${shared.title}');
+
+    memory.save(
+      Pattern(
+        name: name,
+        tracks: pattern.tracks,
+        notes: pattern.notes,
+        bpm: pattern.bpm,
+        swing: pattern.swing,
+        accentVolume: pattern.accentVolume,
+        instrument: instrument,
+        steps: pattern.steps,
+        scale: pattern.scale,
+      ),
+    );
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('"$name" added to your patterns.')),
     );
   }
 
@@ -219,6 +256,42 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
               ),
             ),
           ),
+        if (!teacher) ...[
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Text(
+                'Shared patterns (${classroom.shared.length})',
+                style: AppTheme.sectionLabel,
+              ),
+              const Spacer(),
+              FilledButton(
+                onPressed: _publish,
+                child: const Text('Share current pattern'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (classroom.shared.isEmpty)
+            const Text('No shared patterns yet.', style: AppTheme.valueLabel),
+          for (final item in classroom.shared)
+            InkWell(
+              onTap: () => _load(item),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(item.byName, style: AppTheme.valueLabel),
+                  ],
+                ),
+              ),
+            ),
+        ],
         if (!teacher) ...[
           const SizedBox(height: 24),
           const Text('Rooms', style: AppTheme.sectionLabel),
@@ -339,7 +412,9 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
 }
 
 class _PublishDialog extends StatefulWidget {
-  const _PublishDialog();
+  const _PublishDialog({required this.teacher});
+
+  final bool teacher;
 
   @override
   State<_PublishDialog> createState() => _PublishDialogState();
@@ -361,7 +436,7 @@ class _PublishDialogState extends State<_PublishDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      title: const Text('Publish exercise'),
+      title: Text(widget.teacher ? 'Publish exercise' : 'Share pattern'),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -375,25 +450,27 @@ class _PublishDialogState extends State<_PublishDialog> {
               decoration: const InputDecoration(labelText: 'Title'),
               onChanged: (_) => setState(() {}),
             ),
-            TextField(
-              controller: _descriptionInput,
-              maxLength: maxExerciseDescriptionLength,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Description'),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              children: [
-                for (final level in ExerciseLevel.values)
-                  ChoiceChip(
-                    label: Text('${_levelName(level)} · ${level.maxPoints}'),
-                    selected: _level == level,
-                    onSelected: (_) => setState(() => _level = level),
-                  ),
-              ],
-            ),
+            if (widget.teacher) ...[
+              TextField(
+                controller: _descriptionInput,
+                maxLength: maxExerciseDescriptionLength,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Description'),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  for (final level in ExerciseLevel.values)
+                    ChoiceChip(
+                      label: Text('${_levelName(level)} · ${level.maxPoints}'),
+                      selected: _level == level,
+                      onSelected: (_) => setState(() => _level = level),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -410,7 +487,7 @@ class _PublishDialogState extends State<_PublishDialog> {
                   _descriptionInput.text,
                   _level,
                 )),
-          child: const Text('Publish'),
+          child: Text(widget.teacher ? 'Publish' : 'Share'),
         ),
       ],
     );

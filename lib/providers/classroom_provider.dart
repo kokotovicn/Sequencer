@@ -58,6 +58,9 @@ class ClassroomProvider extends ChangeNotifier {
   Set<int> get own => _own;
   int get balance => _earned - 8 * _own.length;
 
+  List<SharedPattern> _shared = [];
+  List<SharedPattern> get shared => _shared;
+
   (double, int)? effort(String exerciseId) {
     return _effort[exerciseId];
   }
@@ -200,6 +203,7 @@ class ClassroomProvider extends ChangeNotifier {
     _rated = {};
     _earned = 0;
     _own = {};
+    _shared = [];
     _subscriptions.add(
       _db.ref("classrooms/$code/meta").onValue.listen(_onInfo),
     );
@@ -214,6 +218,9 @@ class ClassroomProvider extends ChangeNotifier {
     );
     _subscriptions.add(
       _db.ref("classrooms/$code/wallets/$_uid").onValue.listen(_onWallet),
+    );
+    _subscriptions.add(
+      _db.ref("classrooms/$code/shared").onValue.listen(_onShared),
     );
     notifyListeners();
   }
@@ -393,6 +400,11 @@ class ClassroomProvider extends ChangeNotifier {
     }
     _earned = points;
     _own = owned;
+    notifyListeners();
+  }
+
+  void _onShared(DatabaseEvent event) {
+    _shared = _parse(event.snapshot);
     notifyListeners();
   }
 }
