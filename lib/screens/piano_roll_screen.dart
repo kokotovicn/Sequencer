@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:sequencer/models/instruments.dart';
 import 'package:sequencer/models/note.dart';
 import 'package:sequencer/models/scale.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
 import 'package:sequencer/theme.dart';
@@ -87,6 +88,7 @@ class _PianoRollScreenState extends State<PianoRollScreen>
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     final sequencer = context.watch<SequencerProvider>();
     final inRoom = context.watch<RoomProvider>().room != null;
     _keys = _dragKeys ?? _visibleKeys(sequencer);
@@ -114,7 +116,7 @@ class _PianoRollScreenState extends State<PianoRollScreen>
                           const PlayButton(),
                           const SizedBox(width: 12),
                           Text(
-                            viewLabel(AppView.pianoRoll),
+                            s.view(AppView.pianoRoll),
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w600,
@@ -141,7 +143,7 @@ class _PianoRollScreenState extends State<PianoRollScreen>
                                 for (var i = 0; i < scaleNames.length; i++)
                                   DropdownMenuItem(
                                     value: i,
-                                    child: Text(scaleNames[i]),
+                                    child: Text(s.scale(i)),
                                   ),
                               ],
                               onChanged: (value) {
@@ -156,7 +158,7 @@ class _PianoRollScreenState extends State<PianoRollScreen>
                         children: [
                           const StepCountDropdown(),
                           const SizedBox(width: 16),
-                          const Text('Snap to grid'),
+                          Text(s.snapToGrid),
                           Switch(
                             value: _snap,
                             onChanged: (value) => setState(() => _snap = value),

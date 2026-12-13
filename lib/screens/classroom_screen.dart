@@ -1,32 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:sequencer/models/exercise_level.dart';
-import 'package:sequencer/models/pattern.dart';
-import 'package:sequencer/models/role.dart';
 import 'package:sequencer/models/scale.dart';
+import 'package:sequencer/models/exercise_level.dart';
 import 'package:sequencer/models/shared_pattern.dart';
+import 'package:sequencer/models/role.dart';
 import 'package:sequencer/providers/classroom_provider.dart';
 import 'package:sequencer/providers/exercise_provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/providers/latency_provider.dart';
 import 'package:sequencer/providers/pattern_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
 import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
+import 'package:sequencer/strings.dart';
 import 'package:sequencer/theme.dart';
-import 'package:sequencer/widgets/room_bar.dart';
-
-String _levelName(ExerciseLevel level) => switch (level) {
-  ExerciseLevel.easy => 'Easy',
-  ExerciseLevel.medium => 'Medium',
-  ExerciseLevel.hard => 'Hard',
-};
-
-String _effortSummary((double, int)? effort) {
-  if (effort == null) return 'No effort ratings yet';
-  final (average, count) = effort;
-  final ratings = count == 1 ? '1 rating' : '$count ratings';
-  return 'Average effort ${average.toStringAsFixed(1)} / 9 · $ratings';
-}
+import 'package:sequencer/models/pattern.dart';
 
 const _title = TextStyle(
   fontSize: 22,
@@ -56,6 +44,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
   Future<void> _submit() async {
     final profile = context.read<ProfileProvider>().profile!;
     final classroom = context.read<ClassroomProvider>();
+    final s = context.read<LanguageProvider>().strings;
     final messenger = ScaffoldMessenger.of(context);
 
     setState(() => _busy = true);
@@ -73,11 +62,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     });
 
     if (!ok) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('That did not work. Check the code and the connection.'),
-        ),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(s.classroomFailed)));
     }
   }
 
@@ -85,13 +70,12 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     final profile = context.read<ProfileProvider>().profile!;
     final teacher = profile.role == Role.teacher;
     final classroom = context.read<ClassroomProvider>();
+    final s = context.read<LanguageProvider>().strings;
     final messenger = ScaffoldMessenger.of(context);
     final pattern = context.read<SequencerProvider>().snapshot('');
 
     if (pattern.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('The current pattern is empty.')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(s.emptyPattern)));
       return;
     }
 
@@ -115,10 +99,10 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
       SnackBar(
         content: Text(
           !ok
-              ? 'Could not publish. Check the connection.'
+              ? s.publishFailed
               : teacher
-              ? 'Exercise published.'
-              : 'Pattern shared.',
+              ? s.exercisePublished
+              : s.patternShared,
         ),
       ),
     );
@@ -127,6 +111,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
   void _load(SharedPattern shared) {
     final memory = context.read<PatternProvider>();
     final own = context.read<ClassroomProvider>().own;
+    final s = context.read<LanguageProvider>().strings;
     final pattern = shared.pattern;
     final instrument =
         pattern.instrument < 8 || own.contains(pattern.instrument)
@@ -148,9 +133,8 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
       ),
     );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('"$name" added to your patterns.')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(s.addedToPatterns(name))));
   }
 
   Future<void> _joinRoom(int room) async {
@@ -158,6 +142,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     final name = context.read<ProfileProvider>().profile!.name;
     final rooms = context.read<RoomProvider>();
     final latency = context.read<LatencyProvider>();
+    final s = context.read<LanguageProvider>().strings;
     final messenger = ScaffoldMessenger.of(context);
 
     final result = await rooms.joinRoom(code, room, name);
@@ -165,9 +150,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            result == JoinResult.full
-                ? 'The room is full.'
-                : 'Could not join. Check the connection.',
+            result == JoinResult.full ? s.roomFull : s.roomJoinFailed,
           ),
         ),
       );
@@ -179,15 +162,12 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Sound calibration'),
-        content: const Text(
-          'This device will now calibrate its sound. Turn your volume up and '
-          'make sure the room is quiet. Calibration takes about 5 seconds.',
-        ),
+        title: Text(s.calibrationTitle),
+        content: Text(s.calibrationInfo),
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Start'),
+            child: Text(s.start),
           ),
         ],
       ),
@@ -196,25 +176,27 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     final error = await latency.calibrate();
     if (error != null) {
       messenger.showSnackBar(
-        SnackBar(content: Text(calibrationMessage(error))),
+        SnackBar(content: Text(s.calibrationError(error))),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     final teacher =
         context.watch<ProfileProvider>().profile!.role == Role.teacher;
     final classroom = context.watch<ClassroomProvider>();
     final info = classroom.activeClassroom;
+    final shared = classroom.shared;
 
     if (classroom.activeCode == null || _adding) {
-      return _entry(teacher, classroom.activeCode != null);
+      return _entry(s, teacher, classroom.activeCode != null);
     }
     if (info == null) {
       return Center(
         child: Text(
-          'Loading classroom ${classroom.activeCode}…',
+          s.loadingClassroom(classroom.activeCode!),
           style: AppTheme.valueLabel,
         ),
       );
@@ -223,10 +205,10 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        _switcher(classroom),
+        _switcher(s, teacher, classroom),
         const SizedBox(height: 4),
         Text(
-          'Teacher: ${info.teacherProfile.name}',
+          s.teacherName(info.teacherProfile.name),
           style: AppTheme.valueLabel,
         ),
         const SizedBox(height: 16),
@@ -243,20 +225,17 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
         Row(
           children: [
             Text(
-              'Exercises (${classroom.exercise.length})',
+              s.exercises(classroom.exercise.length),
               style: AppTheme.sectionLabel,
             ),
             const Spacer(),
             if (teacher)
-              FilledButton(
-                onPressed: _publish,
-                child: const Text('Publish current pattern'),
-              ),
+              FilledButton(onPressed: _publish, child: Text(s.publishCurrent)),
           ],
         ),
         const SizedBox(height: 8),
         if (classroom.exercise.isEmpty)
-          const Text('No exercises yet.', style: AppTheme.valueLabel),
+          Text(s.noExercises, style: AppTheme.valueLabel),
         for (final exercise in classroom.exercise)
           InkWell(
             onTap: teacher
@@ -272,12 +251,12 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   Text(
-                    '${_levelName(exercise.level)} · up to ${exercise.level.maxPoints} points',
+                    '${s.level(exercise.level)} · ${s.upToPoints(exercise.level.maxPoints)}',
                     style: AppTheme.valueLabel,
                   ),
                   if (teacher)
                     Text(
-                      _effortSummary(classroom.effort(exercise.id)),
+                      s.effortSummary(classroom.effort(exercise.id)),
                       style: AppTheme.valueLabel,
                     ),
                   if (exercise.description.isNotEmpty)
@@ -291,20 +270,17 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
           Row(
             children: [
               Text(
-                'Shared patterns (${classroom.shared.length})',
+                s.sharedPatterns(shared.length),
                 style: AppTheme.sectionLabel,
               ),
               const Spacer(),
-              FilledButton(
-                onPressed: _publish,
-                child: const Text('Share current pattern'),
-              ),
+              FilledButton(onPressed: _publish, child: Text(s.shareCurrent)),
             ],
           ),
           const SizedBox(height: 8),
-          if (classroom.shared.isEmpty)
-            const Text('No shared patterns yet.', style: AppTheme.valueLabel),
-          for (final item in classroom.shared)
+          if (shared.isEmpty)
+            Text(s.noSharedPatterns, style: AppTheme.valueLabel),
+          for (final item in shared)
             InkWell(
               onTap: () => _load(item),
               child: Padding(
@@ -324,18 +300,18 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
         ],
         if (!teacher) ...[
           const SizedBox(height: 24),
-          const Text('Rooms', style: AppTheme.sectionLabel),
+          Text(s.rooms, style: AppTheme.sectionLabel),
           const SizedBox(height: 8),
           for (var room = 1; room <= scaleNames.length; room++)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 children: [
-                  Text('${scaleNames[room - 1]} room'),
+                  Text(s.room(room)),
                   const Spacer(),
                   OutlinedButton(
                     onPressed: () => _joinRoom(room),
-                    child: const Text('Join'),
+                    child: Text(s.join),
                   ),
                 ],
               ),
@@ -343,12 +319,12 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
         ],
         const SizedBox(height: 24),
         Text(
-          'Students (${classroom.students.length})',
+          s.students(classroom.students.length),
           style: AppTheme.sectionLabel,
         ),
         const SizedBox(height: 8),
         if (classroom.students.isEmpty)
-          const Text('No students yet.', style: AppTheme.valueLabel),
+          Text(s.noStudents, style: AppTheme.valueLabel),
         for (final student in classroom.students)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -358,7 +334,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     );
   }
 
-  Widget _entry(bool teacher, bool canCancel) {
+  Widget _entry(Strings s, bool teacher, bool canCancel) {
     final canSubmit = _input.text.trim().isNotEmpty && !_busy;
 
     return Center(
@@ -368,16 +344,13 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              teacher ? 'Create a classroom' : 'Join a classroom',
-              style: _title,
-            ),
+            Text(teacher ? s.createClassroom : s.joinClassroom, style: _title),
             const SizedBox(height: 16),
             TextField(
               controller: _input,
               maxLength: teacher ? maxClassroomNameLength : codeLength,
               decoration: InputDecoration(
-                labelText: teacher ? 'Classroom name' : 'Classroom code',
+                labelText: teacher ? s.classroomName : s.classroomCode,
               ),
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) {
@@ -387,7 +360,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
             const SizedBox(height: 8),
             FilledButton(
               onPressed: canSubmit ? _submit : null,
-              child: Text(teacher ? 'Create' : 'Join'),
+              child: Text(teacher ? s.create : s.join),
             ),
             if (canCancel)
               TextButton(
@@ -395,7 +368,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                   _adding = false;
                   _input.clear();
                 }),
-                child: const Text('Cancel'),
+                child: Text(s.cancel),
               ),
           ],
         ),
@@ -403,7 +376,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     );
   }
 
-  Widget _switcher(ClassroomProvider classroom) {
+  Widget _switcher(Strings s, bool teacher, ClassroomProvider classroom) {
     return DropdownButton<String>(
       value: classroom.activeCode,
       isExpanded: true,
@@ -418,13 +391,13 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-        const DropdownMenuItem(
+        DropdownMenuItem(
           value: '',
           child: Row(
             children: [
-              Icon(Icons.add, color: AppTheme.primary),
-              SizedBox(width: 8),
-              Text('New classroom', style: AppTheme.valueLabel),
+              const Icon(Icons.add, color: AppTheme.primary),
+              const SizedBox(width: 8),
+              Text(s.newClassroom, style: AppTheme.valueLabel),
             ],
           ),
         ),
@@ -464,9 +437,10 @@ class _PublishDialogState extends State<_PublishDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     return AlertDialog(
       scrollable: true,
-      title: Text(widget.teacher ? 'Publish exercise' : 'Share pattern'),
+      title: Text(widget.teacher ? s.publishExercise : s.sharePattern),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -477,7 +451,7 @@ class _PublishDialogState extends State<_PublishDialog> {
               controller: _titleInput,
               autofocus: true,
               maxLength: maxExerciseTitleLength,
-              decoration: const InputDecoration(labelText: 'Title'),
+              decoration: InputDecoration(labelText: s.title),
               onChanged: (_) => setState(() {}),
             ),
             if (widget.teacher) ...[
@@ -485,7 +459,7 @@ class _PublishDialogState extends State<_PublishDialog> {
                 controller: _descriptionInput,
                 maxLength: maxExerciseDescriptionLength,
                 maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Description'),
+                decoration: InputDecoration(labelText: s.description),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -494,7 +468,7 @@ class _PublishDialogState extends State<_PublishDialog> {
                 children: [
                   for (final level in ExerciseLevel.values)
                     ChoiceChip(
-                      label: Text('${_levelName(level)} · ${level.maxPoints}'),
+                      label: Text('${s.level(level)} · ${level.maxPoints}'),
                       selected: _level == level,
                       onSelected: (_) => setState(() => _level = level),
                     ),
@@ -507,7 +481,7 @@ class _PublishDialogState extends State<_PublishDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(s.cancel),
         ),
         FilledButton(
           onPressed: _titleInput.text.trim().isEmpty
@@ -517,7 +491,7 @@ class _PublishDialogState extends State<_PublishDialog> {
                   _descriptionInput.text,
                   _level,
                 )),
-          child: Text(widget.teacher ? 'Publish' : 'Share'),
+          child: Text(widget.teacher ? s.publish : s.share),
         ),
       ],
     );

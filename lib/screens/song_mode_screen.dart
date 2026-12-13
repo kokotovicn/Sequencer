@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/providers/pattern_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
 import 'package:sequencer/providers/song_provider.dart';
 import 'package:sequencer/models/pattern.dart';
+import 'package:sequencer/strings.dart';
 import 'package:sequencer/theme.dart';
 
 class SongModeScreen extends StatelessWidget {
@@ -11,6 +13,7 @@ class SongModeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     final song = context.watch<SongProvider>();
     final memory = context.watch<PatternProvider>();
     final sequencer = context.watch<SequencerProvider>();
@@ -33,13 +36,16 @@ class SongModeScreen extends StatelessWidget {
                       ? null
                       : () => sequencer.playSong(song.playlist()),
                   icon: Icon(position != null ? Icons.stop : Icons.play_arrow),
-                  label: Text(position != null ? 'Stop' : 'Play song'),
+                  label: Text(position != null ? s.stop : s.playSong),
                 ),
                 const SizedBox(width: 16),
                 if (position != null)
                   Text(
-                    'Playing ${position + 1} of ${sequencer.songLength}: '
-                    '${sequencer.songPatternName!}',
+                    s.playingSong(
+                      position + 1,
+                      sequencer.songLength,
+                      sequencer.songPatternName!,
+                    ),
                   ),
               ],
             ),
@@ -51,10 +57,10 @@ class SongModeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('PATTERNS', style: AppTheme.sectionLabel),
+                Text(s.patternsLabel, style: AppTheme.sectionLabel),
                 const SizedBox(height: 10),
                 if (memory.patterns.isEmpty)
-                  const Text('Save patterns in the Sequencer first.')
+                  Text(s.savePatternsFirst)
                 else
                   Wrap(
                     spacing: 8,
@@ -78,10 +84,10 @@ class SongModeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('ARRANGEMENT', style: AppTheme.sectionLabel),
+                Text(s.arrangement, style: AppTheme.sectionLabel),
                 const SizedBox(height: 10),
                 if (song.songItems.isEmpty)
-                  const Text('Tap a pattern above to add it.')
+                  Text(s.tapToAdd)
                 else
                   ReorderableListView(
                     shrinkWrap: true,
@@ -89,7 +95,7 @@ class SongModeScreen extends StatelessWidget {
                     onReorderItem: song.move,
                     children: [
                       for (var i = 0; i < song.songItems.length; i++)
-                        _itemRow(song, memory, i),
+                        _itemRow(s, song, memory, i),
                     ],
                   ),
               ],
@@ -101,6 +107,7 @@ class SongModeScreen extends StatelessWidget {
   }
 
   Widget _itemRow(
+    Strings s,
     SongProvider song,
     PatternProvider memory,
     int index,
@@ -111,7 +118,7 @@ class SongModeScreen extends StatelessWidget {
     return ListTile(
       key: ObjectKey(item),
       leading: Text('${index + 1}'),
-      title: Text(exists ? item.pattern.name : '${item.pattern.name} (deleted)'),
+      title: Text(exists ? item.pattern.name : s.deleted(item.pattern.name)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

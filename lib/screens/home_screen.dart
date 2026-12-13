@@ -4,17 +4,18 @@ import 'package:sequencer/models/role.dart';
 import 'package:sequencer/providers/classroom_provider.dart';
 import 'package:sequencer/providers/connection_provider.dart';
 import 'package:sequencer/providers/exercise_provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
 import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/screens/classroom_screen.dart';
 import 'package:sequencer/screens/piano_roll_screen.dart';
 import 'package:sequencer/screens/sequencer_screen.dart';
-import 'package:sequencer/screens/setup_screen.dart';
 import 'package:sequencer/screens/song_mode_screen.dart';
 import 'package:sequencer/theme.dart';
-import 'package:sequencer/widgets/exercise_bar.dart';
+import 'package:sequencer/widgets/language_toggle.dart';
 import 'package:sequencer/widgets/room_bar.dart';
 import 'package:sequencer/widgets/view_selector.dart';
+import 'package:sequencer/widgets/exercise_bar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -32,9 +33,9 @@ class _HomeScreenState extends State<HomeScreen> {
     context.read<RoomProvider>().onEvicted = () {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'You were offline too long and were removed from the room.',
+            context.read<LanguageProvider>().strings.removedFromRoom,
           ),
         ),
       );
@@ -43,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final slo = context.watch<LanguageProvider>().strings;
     final profile = context.watch<ProfileProvider>().profile!;
     final online = context.watch<ConnectionProvider>().online;
     final inExercise = context.watch<ExerciseProvider>().active != null;
@@ -58,11 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
         .toList();
     final view = views.contains(_view) ? _view : AppView.sequencer;
     final classroom = context.watch<ClassroomProvider>();
-    final balance =
-        profile.role == Role.student && classroom.activeCode != null;
-    final points = classroom.balance == 1
-        ? '1 point'
-        : '${classroom.balance} points';
+    final balance = profile.role == Role.student && classroom.activeCode != null;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -90,10 +88,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                       Text(
                         balance
-                            ? '${profile.name} · ${roleLabel(profile.role)} · $points'
-                            : '${profile.name} · ${roleLabel(profile.role)}',
+                            ? '${profile.name} · ${slo.role(profile.role)} · ${slo.points(classroom.balance)}'
+                            : '${profile.name} · ${slo.role(profile.role)}',
                         style: AppTheme.valueLabel,
                       ),
+                      const SizedBox(width: 12),
+                      const LanguageToggle(),
                     ],
                   ),
                 ),
@@ -121,20 +121,21 @@ class _OfflineBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: AppTheme.danger.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.cloud_off, size: 14, color: AppTheme.danger),
-          SizedBox(width: 4),
+          const Icon(Icons.cloud_off, size: 14, color: AppTheme.danger),
+          const SizedBox(width: 4),
           Text(
-            'Offline',
-            style: TextStyle(
+            s.offline,
+            style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: AppTheme.danger,

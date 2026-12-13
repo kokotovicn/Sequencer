@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sequencer/models/profile.dart';
 import 'package:sequencer/models/role.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
 import 'package:sequencer/theme.dart';
+import 'package:sequencer/widgets/language_toggle.dart';
 
 class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key});
@@ -33,6 +35,7 @@ class _SetupScreenState extends State<SetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     return Scaffold(
       body: Center(
         child: SizedBox(
@@ -41,9 +44,14 @@ class _SetupScreenState extends State<SetupScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Who are you?',
-                style: TextStyle(
+              const Align(
+                alignment: Alignment.centerRight,
+                child: LanguageToggle(),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                s.whoAreYou,
+                style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary,
@@ -56,7 +64,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 10),
                       child: ChoiceChip(
-                        label: Text(roleLabel(role)),
+                        label: Text(s.role(role)),
                         selected: _role == role,
                         onSelected: (_) => setState(() => _role = role),
                       ),
@@ -67,7 +75,7 @@ class _SetupScreenState extends State<SetupScreen> {
               TextField(
                 controller: _name,
                 maxLength: maxNameLength,
-                decoration: const InputDecoration(labelText: 'Your name'),
+                decoration: InputDecoration(labelText: s.yourName),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) {
                   if (_canContinue) _continue();
@@ -76,7 +84,7 @@ class _SetupScreenState extends State<SetupScreen> {
               const SizedBox(height: 8),
               FilledButton(
                 onPressed: _canContinue ? _continue : null,
-                child: const Text('Continue'),
+                child: Text(s.continueButton),
               ),
             ],
           ),
@@ -85,8 +93,3 @@ class _SetupScreenState extends State<SetupScreen> {
     );
   }
 }
-
-String roleLabel(Role role) => switch (role) {
-  Role.student => 'Student',
-  Role.teacher => 'Teacher',
-};

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:sequencer/models/shared_pattern.dart';
 import 'package:sequencer/providers/connection_provider.dart';
 import 'package:sequencer/providers/exercise_provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
 import 'package:sequencer/theme.dart';
 import 'package:sequencer/widgets/effort_dialog.dart';
@@ -44,6 +45,7 @@ class ExerciseBar extends StatelessWidget {
     final exercises = context.watch<ExerciseProvider>();
     final exercise = exercises.active;
     if (exercise == null) return const SizedBox.shrink();
+    final s = context.watch<LanguageProvider>().strings;
     final playingTarget = context.select<SequencerProvider, bool>(
       (sequencer) => sequencer.isPlayingTarget,
     );
@@ -82,7 +84,7 @@ class ExerciseBar extends StatelessWidget {
                 ? sequencer.stop
                 : () => sequencer.playTarget(exercise.pattern),
             icon: Icon(playingTarget ? Icons.stop : Icons.hearing),
-            label: Text(playingTarget ? 'Stop target' : 'Play target'),
+            label: Text(playingTarget ? s.stopTarget : s.playTarget),
           ),
           const SizedBox(width: 8),
           FilledButton.icon(
@@ -91,12 +93,12 @@ class ExerciseBar extends StatelessWidget {
                 : () => _submit(context, exercise),
             style: FilledButton.styleFrom(backgroundColor: AppTheme.success),
             icon: const Icon(Icons.check),
-            label: const Text('Submit'),
+            label: Text(s.submit),
           ),
           const SizedBox(width: 8),
           OutlinedButton(
             onPressed: () => _exit(context),
-            child: const Text('Exit exercise'),
+            child: Text(s.exitExercise),
           ),
         ],
       ),

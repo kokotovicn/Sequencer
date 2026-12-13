@@ -1,15 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/theme.dart';
 
 enum AppView { sequencer, pianoRoll, songMode, classroom }
-
-String viewLabel(AppView view) => switch (view) {
-  AppView.sequencer => 'Sequencer',
-  AppView.pianoRoll => 'Piano Roll',
-  AppView.songMode => 'Song Mode',
-  AppView.classroom => 'Classroom',
-};
 
 class ViewSelector extends StatelessWidget {
   const ViewSelector({
@@ -25,6 +19,7 @@ class ViewSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -46,7 +41,7 @@ class ViewSelector extends StatelessWidget {
                     border: Border.all(color: AppTheme.primary, width: 1.5),
                   ),
                   child: Text(
-                    viewLabel(view),
+                    s.view(view),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,

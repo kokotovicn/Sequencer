@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:sequencer/models/scale.dart';
-import 'package:sequencer/providers/latency_provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/providers/room_provider.dart';
+import 'package:sequencer/providers/latency_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
 import 'package:sequencer/theme.dart';
 import 'package:sequencer/widgets/knob.dart';
@@ -12,6 +12,7 @@ class RoomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     final rooms = context.watch<RoomProvider>();
     final latency = context.watch<LatencyProvider>();
     final sequencer = context.watch<SequencerProvider>();
@@ -41,15 +42,12 @@ class RoomBar extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: Text(
-                  '${scaleNames[room - 1]} room',
-                  style: AppTheme.sectionLabel,
-                ),
+                child: Text(s.room(room), style: AppTheme.sectionLabel),
               ),
               for (final member in members)
                 _LayerChip(
                   member: member,
-                  label: member.slot == rooms.mySlot ? 'You' : member.name,
+                  label: member.slot == rooms.mySlot ? s.you : member.name,
                   color: member.slot == rooms.mySlot
                       ? AppTheme.myLayer
                       : AppTheme.layerColors[member.slot],
@@ -59,10 +57,7 @@ class RoomBar extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'Speaker ${latency.measuredMs} ms',
-                style: AppTheme.valueLabel,
-              ),
+              Text(s.speaker(latency.measuredMs), style: AppTheme.valueLabel),
               TextButton(
                 onPressed: latency.calibrating || sequencer.isPlaying
                     ? null
@@ -70,26 +65,23 @@ class RoomBar extends StatelessWidget {
                         final error = await latency.calibrate();
                         if (error != null && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(calibrationMessage(error))),
+                            SnackBar(content: Text(s.calibrationError(error))),
                           );
                         }
                       },
-                child: Text(latency.calibrating ? 'Listening…' : 'Calibrate'),
+                child: Text(latency.calibrating ? s.listening : s.calibrate),
               ),
               IconButton(
                 onPressed: () => sequencer.changeDelay(-5),
                 icon: const Icon(Icons.remove),
               ),
-              Text('Delay ${latency.delayMs} ms', style: AppTheme.valueLabel),
+              Text(s.delay(latency.delayMs), style: AppTheme.valueLabel),
               IconButton(
                 onPressed: () => sequencer.changeDelay(5),
                 icon: const Icon(Icons.add),
               ),
               const SizedBox(width: 12),
-              OutlinedButton(
-                onPressed: rooms.leave,
-                child: const Text('Leave room'),
-              ),
+              OutlinedButton(onPressed: rooms.leave, child: Text(s.leaveRoom)),
             ],
           ),
         ],
@@ -170,9 +162,3 @@ class _LayerChip extends StatelessWidget {
     );
   }
 }
-
-String calibrationMessage(CalibrationError error) =>
-    error == CalibrationError.failed
-    ? 'Calibration failed. Turn the volume up, keep the room quiet and try again.'
-    : 'Microphone access is off. Allow it in Settings → Apps → sequencer → '
-          'Permissions → Microphone.';

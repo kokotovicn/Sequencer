@@ -1,17 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/theme.dart';
-
-const _effortLabels = [
-  'Very, very low mental effort',
-  'Very low mental effort',
-  'Low mental effort',
-  'Rather low mental effort',
-  'Neither low nor high mental effort',
-  'Rather high mental effort',
-  'High mental effort',
-  'Very high mental effort',
-  'Very, very high mental effort',
-];
 
 Future<int?> showEffortDialog(BuildContext context) {
   return showDialog<int>(
@@ -35,18 +25,17 @@ class _EffortDialogState extends State<EffortDialog> {
   Widget build(BuildContext context) {
     final effort = _effort;
     final colors = Theme.of(context).colorScheme;
+    final s = context.watch<LanguageProvider>().strings;
 
     return AlertDialog(
-      title: const Text('Mental effort'),
+      title: Text(s.effortTitle),
       content: SizedBox(
         width: 380,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'How much mental effort did you put into this exercise?',
-            ),
+            Text(s.effortQuestion),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -91,7 +80,7 @@ class _EffortDialogState extends State<EffortDialog> {
             ),
             const SizedBox(height: 16),
             Text(
-              effort == null ? 'Tap a number.' : _effortLabels[effort - 1],
+              effort == null ? s.tapNumber : s.effortLabel(effort),
               style: AppTheme.sectionLabel,
             ),
           ],
@@ -102,7 +91,7 @@ class _EffortDialogState extends State<EffortDialog> {
           onPressed: effort == null
               ? null
               : () => Navigator.pop(context, effort),
-          child: const Text('Continue'),
+          child: Text(s.continueButton),
         ),
       ],
     );

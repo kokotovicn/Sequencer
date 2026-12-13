@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/services/grade.dart';
 import 'package:sequencer/theme.dart';
-
-String _points(int n) => n == 1 ? '1 point' : '$n points';
 
 class ResultDialog extends StatelessWidget {
   const ResultDialog({
@@ -18,10 +18,11 @@ class ResultDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     final rows = grade.rows;
 
     return AlertDialog(
-      title: const Text('Result'),
+      title: Text(s.result),
       content: SizedBox(
         width: 320,
         child: Column(
@@ -33,20 +34,20 @@ class ResultDialog extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(rows[i].$1, style: AppTheme.sectionLabel),
+                      child: Text(s.measure(i), style: AppTheme.sectionLabel),
                     ),
-                    _Badge(rows[i].$2),
+                    _Badge(s.gradeLevel(rows[i].$2), rows[i].$2),
                   ],
                 ),
               ),
             const SizedBox(height: 12),
             Text(
-              '${grade.points(maxPoints)} / ${_points(maxPoints)}',
+              s.score(grade.points(maxPoints), maxPoints),
               style: AppTheme.sectionLabel,
             ),
             const SizedBox(height: 4),
             Text(
-              gained > 0 ? '+${_points(gained)}' : 'No new points',
+              gained > 0 ? s.gained(gained) : s.noNewPoints,
               style: AppTheme.valueLabel,
             ),
           ],
@@ -55,7 +56,7 @@ class ResultDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
+          child: Text(s.close),
         ),
       ],
     );
@@ -63,8 +64,9 @@ class ResultDialog extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.level);
+  const _Badge(this.text, this.level);
 
+  final String text;
   final GradeLevel level;
 
   @override
@@ -73,11 +75,6 @@ class _Badge extends StatelessWidget {
       GradeLevel.correct => AppTheme.success,
       GradeLevel.close => AppTheme.knobSwing,
       GradeLevel.wrong => AppTheme.danger,
-    };
-    final text = switch (level) {
-      GradeLevel.correct => 'Correct',
-      GradeLevel.close => 'Close',
-      GradeLevel.wrong => 'Wrong',
     };
 
     return Container(

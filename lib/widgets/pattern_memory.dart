@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/providers/pattern_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
+import 'package:sequencer/strings.dart';
 import 'package:sequencer/theme.dart';
 
 class PatternMemory extends StatelessWidget {
@@ -9,6 +11,7 @@ class PatternMemory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     final memory = context.watch<PatternProvider>();
     final sequencer = context.read<SequencerProvider>();
     final selected = memory.selected;
@@ -21,7 +24,7 @@ class PatternMemory extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text('PATTERN MEMORY', style: AppTheme.sectionLabel),
+              Text(s.patternMemory, style: AppTheme.sectionLabel),
               const Spacer(),
               FilledButton(
                 onPressed: selected == null
@@ -29,19 +32,19 @@ class PatternMemory extends StatelessWidget {
                     : () => memory.update(
                         sequencer.snapshot(memory.patterns[selected].name),
                       ),
-                child: const Text('Update'),
+                child: Text(s.update),
               ),
               const SizedBox(width: 8),
               FilledButton.tonal(
                 onPressed: () async {
-                  final name = await _askName(context);
+                  final name = await _askName(context, s);
                   if (name == null) return;
                   final trimmed = name.trim().isEmpty
-                      ? 'Pattern'
+                      ? s.defaultPatternName
                       : name.trim();
                   memory.save(sequencer.snapshot(memory.buildName(trimmed)));
                 },
-                child: const Text('Save As'),
+                child: Text(s.saveAs),
               ),
               const SizedBox(width: 8),
               OutlinedButton(
@@ -49,15 +52,15 @@ class PatternMemory extends StatelessWidget {
                   sequencer.clear();
                   memory.deselect();
                 },
-                child: const Text('New'),
+                child: Text(s.newPattern),
               ),
             ],
           ),
           const SizedBox(height: 14),
           if (memory.patterns.isEmpty)
-            const Text(
-              'No saved patterns yet.',
-              style: TextStyle(color: AppTheme.textSecondary),
+            Text(
+              s.noSavedPatterns,
+              style: const TextStyle(color: AppTheme.textSecondary),
             )
           else
             SizedBox(
@@ -67,7 +70,7 @@ class PatternMemory extends StatelessWidget {
                 itemCount: memory.patterns.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 10),
                 itemBuilder: (context, index) =>
-                    _card(context, memory, sequencer, index),
+                    _card(context, s, memory, sequencer, index),
               ),
             ),
         ],
@@ -77,6 +80,7 @@ class PatternMemory extends StatelessWidget {
 
   Widget _card(
     BuildContext context,
+    Strings s,
     PatternProvider memory,
     SequencerProvider sequencer,
     int index,
@@ -124,7 +128,7 @@ class PatternMemory extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.delete_outline, size: 18),
               onPressed: () async {
-                if (await _confirmDelete(context, pattern.name)) {
+                if (await _confirmDelete(context, s, pattern.name)) {
                   memory.delete(index);
                 }
               },
@@ -135,26 +139,26 @@ class PatternMemory extends StatelessWidget {
     );
   }
 
-  Future<String?> _askName(BuildContext context) {
+  Future<String?> _askName(BuildContext context, Strings s) {
     var name = '';
     return showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Save pattern as'),
+        title: Text(s.savePatternAs),
         content: TextField(
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Name'),
+          decoration: InputDecoration(labelText: s.name),
           onChanged: (value) => name = value,
           onSubmitted: (value) => Navigator.pop(dialogContext, value),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, name),
-            child: const Text('Save'),
+            child: Text(s.save),
           ),
         ],
       ),
@@ -163,22 +167,23 @@ class PatternMemory extends StatelessWidget {
 
   Future<bool> _confirmDelete(
     BuildContext context,
+    Strings s,
     String name,
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete pattern'),
-        content: Text('Delete "$name"? This cannot be undone.'),
+        title: Text(s.deletePattern),
+        content: Text(s.confirmDelete(name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
+            child: Text(s.delete),
           ),
         ],
       ),

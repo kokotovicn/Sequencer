@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
+import 'package:sequencer/widgets/pattern_memory.dart';
 import 'package:sequencer/theme.dart';
 import 'package:sequencer/widgets/knob.dart';
-import 'package:sequencer/widgets/pattern_memory.dart';
 import 'package:sequencer/widgets/sequencer_grid.dart';
 import 'package:sequencer/widgets/transport_controls.dart';
 
@@ -35,13 +36,14 @@ class _KnobRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     final sequencer = context.watch<SequencerProvider>();
 
     return Row(
       children: [
         Expanded(
           child: Knob(
-            label: 'TEMPO',
+            label: s.tempo,
             text: '${sequencer.bpm.round()}',
             value: sequencer.bpm,
             min: 40,
@@ -54,7 +56,7 @@ class _KnobRow extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Knob(
-            label: 'SWING',
+            label: s.swing,
             text: '${(sequencer.swing * 100).toStringAsFixed(1)}%',
             value: sequencer.swing,
             min: 0.5,
@@ -67,7 +69,7 @@ class _KnobRow extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Knob(
-            label: 'ACCENT',
+            label: s.accent,
             text: '${sequencer.accentVolume.toStringAsFixed(1)}x',
             value: sequencer.accentVolume,
             min: 1,

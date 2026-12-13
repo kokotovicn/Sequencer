@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/theme.dart';
 
 const stepCounts = [8, 16, 32];
@@ -48,6 +49,7 @@ class StepCountDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     final sequencer = context.watch<SequencerProvider>();
 
     return DropdownButton<int>(
@@ -55,7 +57,7 @@ class StepCountDropdown extends StatelessWidget {
       underline: const SizedBox.shrink(),
       items: [
         for (final count in stepCounts)
-          DropdownMenuItem(value: count, child: Text('$count Steps')),
+          DropdownMenuItem(value: count, child: Text(s.steps(count))),
       ],
       onChanged: (count) {
         if (count != null) sequencer.steps = count;

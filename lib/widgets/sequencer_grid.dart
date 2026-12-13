@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import 'package:sequencer/providers/language_provider.dart';
 import 'package:sequencer/providers/sequencer_provider.dart';
+import 'package:sequencer/strings.dart';
 import 'package:sequencer/theme.dart';
 
 class SequencerGrid extends StatefulWidget {
@@ -34,6 +36,7 @@ class _SequencerGridState extends State<SequencerGrid>
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LanguageProvider>().strings;
     final sequencer = context.watch<SequencerProvider>();
 
     return Container(
@@ -41,13 +44,13 @@ class _SequencerGridState extends State<SequencerGrid>
       child: Column(
         children: [
           for (var i = 0; i < sequencer.tracks.length; i++)
-            _trackRow(sequencer, i),
+            _trackRow(s, sequencer, i),
         ],
       ),
     );
   }
 
-  Widget _trackRow(SequencerProvider sequencer, int index) {
+  Widget _trackRow(Strings s, SequencerProvider sequencer, int index) {
     final track = sequencer.tracks[index];
 
     return SizedBox(
@@ -62,7 +65,7 @@ class _SequencerGridState extends State<SequencerGrid>
                 SizedBox(
                   width: 52,
                   child: Text(
-                    track.name,
+                    s.track(index),
                     style: const TextStyle(fontSize: 13),
                   ),
                 ),
