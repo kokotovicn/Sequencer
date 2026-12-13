@@ -1,11 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sequencer/models/exercise_level.dart';
 import 'package:sequencer/models/role.dart';
 import 'package:sequencer/models/scale.dart';
 import 'package:sequencer/providers/classroom_provider.dart';
+import 'package:sequencer/providers/exercise_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
 import 'package:sequencer/providers/room_provider.dart';
+import 'package:sequencer/providers/sequencer_provider.dart';
 import 'package:sequencer/theme.dart';
+
+String _levelName(ExerciseLevel level) => switch (level) {
+  ExerciseLevel.easy => 'Easy',
+  ExerciseLevel.medium => 'Medium',
+  ExerciseLevel.hard => 'Hard',
+};
+
+String _effortSummary((double, int)? effort) {
+  if (effort == null) return 'No effort ratings yet';
+  final (average, count) = effort;
+  final ratings = count == 1 ? '1 rating' : '$count ratings';
+  return 'Average effort ${average.toStringAsFixed(1)} / 9 · $ratings';
+}
 
 const _title = TextStyle(
   fontSize: 22,
@@ -58,6 +74,44 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _publish() async {
+    final profile = context.read<ProfileProvider>().profile!;
+    final classroom = context.read<ClassroomProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final pattern = context.read<SequencerProvider>().snapshot('');
+
+    if (pattern.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('The current pattern is empty.')),
+      );
+      return;
+    }
+
+    final details = await showDialog<(String, String, ExerciseLevel)>(
+      context: context,
+      builder: (_) => const _PublishDialog(),
+    );
+    if (details == null || !mounted) return;
+
+    final ok = await classroom.publish(
+      'exercises',
+      details.$1,
+      details.$2,
+      details.$3,
+      profile.name,
+      pattern,
+    );
+    if (!mounted) return;
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok ? 'Exercise published.' : 'Could not publish. Check the connection.',
+        ),
+      ),
+    );
   }
 
   Future<void> _joinRoom(int room) async {
@@ -118,6 +172,53 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
             color: AppTheme.primary,
           ),
         ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Text(
+              'Exercises (${classroom.exercise.length})',
+              style: AppTheme.sectionLabel,
+            ),
+            const Spacer(),
+            if (teacher)
+              FilledButton(
+                onPressed: _publish,
+                child: const Text('Publish current pattern'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (classroom.exercise.isEmpty)
+          const Text('No exercises yet.', style: AppTheme.valueLabel),
+        for (final exercise in classroom.exercise)
+          InkWell(
+            onTap: teacher
+                ? null
+                : () => context.read<ExerciseProvider>().enter(exercise),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    exercise.title,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    '${_levelName(exercise.level)} · up to ${exercise.level.maxPoints} points',
+                    style: AppTheme.valueLabel,
+                  ),
+                  if (teacher)
+                    Text(
+                      _effortSummary(classroom.effort(exercise.id)),
+                      style: AppTheme.valueLabel,
+                    ),
+                  if (exercise.description.isNotEmpty)
+                    Text(exercise.description, style: AppTheme.valueLabel),
+                ],
+              ),
+            ),
+          ),
         if (!teacher) ...[
           const SizedBox(height: 24),
           const Text('Rooms', style: AppTheme.sectionLabel),
@@ -233,6 +334,85 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
           context.read<ClassroomProvider>().switchClass(code);
         }
       },
+    );
+  }
+}
+
+class _PublishDialog extends StatefulWidget {
+  const _PublishDialog();
+
+  @override
+  State<_PublishDialog> createState() => _PublishDialogState();
+}
+
+class _PublishDialogState extends State<_PublishDialog> {
+  final _titleInput = TextEditingController();
+  final _descriptionInput = TextEditingController();
+  ExerciseLevel _level = ExerciseLevel.easy;
+
+  @override
+  void dispose() {
+    _titleInput.dispose();
+    _descriptionInput.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Publish exercise'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _titleInput,
+              autofocus: true,
+              maxLength: maxExerciseTitleLength,
+              decoration: const InputDecoration(labelText: 'Title'),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: _descriptionInput,
+              maxLength: maxExerciseDescriptionLength,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Description'),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                for (final level in ExerciseLevel.values)
+                  ChoiceChip(
+                    label: Text('${_levelName(level)} · ${level.maxPoints}'),
+                    selected: _level == level,
+                    onSelected: (_) => setState(() => _level = level),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _titleInput.text.trim().isEmpty
+              ? null
+              : () => Navigator.pop(context, (
+                  _titleInput.text,
+                  _descriptionInput.text,
+                  _level,
+                )),
+          child: const Text('Publish'),
+        ),
+      ],
     );
   }
 }

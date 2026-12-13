@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sequencer/providers/connection_provider.dart';
+import 'package:sequencer/providers/exercise_provider.dart';
 import 'package:sequencer/providers/profile_provider.dart';
 import 'package:sequencer/providers/room_provider.dart';
 import 'package:sequencer/screens/classroom_screen.dart';
@@ -9,6 +10,7 @@ import 'package:sequencer/screens/sequencer_screen.dart';
 import 'package:sequencer/screens/setup_screen.dart';
 import 'package:sequencer/screens/song_mode_screen.dart';
 import 'package:sequencer/theme.dart';
+import 'package:sequencer/widgets/exercise_bar.dart';
 import 'package:sequencer/widgets/room_bar.dart';
 import 'package:sequencer/widgets/view_selector.dart';
 
@@ -41,11 +43,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final profile = context.watch<ProfileProvider>().profile!;
     final online = context.watch<ConnectionProvider>().online;
+    final inExercise = context.watch<ExerciseProvider>().active != null;
     final inRoom = context.watch<RoomProvider>().room != null;
     final views = AppView.values
         .where((v) => online || v != AppView.classroom)
         .where(
-          (v) => !inRoom || v == AppView.sequencer || v == AppView.pianoRoll,
+          (v) =>
+              (!inExercise && !inRoom) ||
+              v == AppView.sequencer ||
+              v == AppView.pianoRoll,
         )
         .toList();
     final view = views.contains(_view) ? _view : AppView.sequencer;
@@ -83,6 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+            const ExerciseBar(),
             const RoomBar(),
             Expanded(
               child: switch (view) {
