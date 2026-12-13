@@ -9,6 +9,7 @@ import 'package:sequencer/models/role.dart';
 import 'package:sequencer/models/shared_pattern.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sequencer/models/pattern.dart';
+import 'package:sequencer/services/grade.dart';
 
 import 'dart:math';
 
@@ -259,6 +260,52 @@ class ClassroomProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       return false;
+    }
+  }
+
+  Future<int?> submitPoints(
+    SharedPattern exercise,
+    Pattern attempt,
+    Grade grade,
+  ) async {
+    final maxPoints = exercise.level.maxPoints;
+    final points = grade.points(maxPoints);
+    try {
+      final snapshot = await _db
+          .ref("classrooms/$_activeCode/wallets/$_uid/earned/${exercise.id}")
+          .get()
+          .timeout(_timeoutDuration);
+      final best = snapshot.value is int ? snapshot.value as int : 0;
+      final key = _db.ref().push().key!;
+
+      await _db
+          .ref("classrooms/$_activeCode")
+          .update({
+            if (best < maxPoints)
+              'results/${exercise.id}/$_uid/attempts': ServerValue.increment(1),
+            if (points > best) 'wallets/$_uid/earned/${exercise.id}': points,
+            'submissions/${exercise.id}/$_uid/$key': {
+              'at': ServerValue.timestamp,
+              'pattern': attempt.toJson(),
+              'levels': grade.levels,
+            },
+          })
+          .timeout(_timeoutDuration);
+
+      return points > best ? points - best : 0;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  Future<void> submitEffort(SharedPattern exercise, int effort) async {
+    try {
+      await _db
+          .ref("classrooms/$_activeCode/results/${exercise.id}/$_uid/effort")
+          .set(effort)
+          .timeout(_timeoutDuration);
+    } catch (e) {
+      return;
     }
   }
 
