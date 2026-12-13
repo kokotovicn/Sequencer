@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sequencer/models/instruments.dart';
 import 'package:sequencer/models/note.dart';
 import 'package:sequencer/models/track.dart';
+import 'package:sequencer/providers/latency_provider.dart';
 import 'package:sequencer/services/audio_engine.dart';
 import 'package:sequencer/services/clock_sync.dart';
 import 'package:sequencer/services/transport.dart';
@@ -16,7 +17,7 @@ const _snapFrames = sampleRate * 30 ~/ 1000;
 const _leadMs = 500;
 
 class SequencerProvider extends ChangeNotifier {
-  SequencerProvider(this._engine, this._clock) {
+  SequencerProvider(this._engine, this._clock, this._latency) {
     _transport = Transport(() => _engine.framesProduced);
     _targetTransport = Transport(() => _engine.framesProduced);
     _engine.onChunk = _scheduleChunk;
@@ -28,6 +29,7 @@ class SequencerProvider extends ChangeNotifier {
 
   final AudioEngine _engine;
   final ClockSync? _clock;
+  final LatencyProvider _latency;
   late final Transport _transport;
   late final Transport _targetTransport;
 
@@ -598,7 +600,15 @@ class SequencerProvider extends ChangeNotifier {
     if (now == null) return null;
 
     return _engine.framesConsumed +
-        (serverMs * 1000 - now) * sampleRate ~/ 1000000;
+        (serverMs * 1000 - now) * sampleRate ~/ 1000000 -
+        _latency.totalMs * sampleRate ~/ 1000;
+  }
+
+  void changeDelay(int change) {
+    final before = _latency.totalMs;
+    _latency.changeDelay(change);
+    final moved = (_latency.totalMs - before) * sampleRate ~/ 1000;
+    if (_startAtServerMs != null && moved != 0) _moveAnchor(-moved);
   }
 
   void startAt(int startAt) {
