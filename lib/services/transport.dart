@@ -127,4 +127,10 @@ class Transport {
     if (frame == null || frame == _startFrame) return null;
     return frame;
   }
+
+  void nudgeAnchor(int frames) {
+    if (_startFrame != null) {
+      _startFrame = _startFrame! + frames;
+    }
+  }
 }

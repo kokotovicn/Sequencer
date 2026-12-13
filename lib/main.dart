@@ -34,7 +34,7 @@ Future<void> main() async {
   final classroom = ClassroomProvider(uid);
   await classroom.load();
 
-  final sequencer = SequencerProvider(engine);
+  final sequencer = SequencerProvider(engine, clock);
 
   runApp(
     MultiProvider(

@@ -3,13 +3,19 @@ import 'package:sequencer/models/instruments.dart';
 import 'package:sequencer/models/note.dart';
 import 'package:sequencer/models/track.dart';
 import 'package:sequencer/services/audio_engine.dart';
+import 'package:sequencer/services/clock_sync.dart';
 import 'package:sequencer/services/transport.dart';
 import 'package:sequencer/models/pattern.dart';
 
 import 'dart:math';
 
+const _alpha = 0.04;
+const toleranceFrames = sampleRate * 5 ~/ 1000;
+const _maxNudgeFrames = sampleRate * 3 ~/ 1000;
+const _snapFrames = sampleRate * 30 ~/ 1000;
+
 class SequencerProvider extends ChangeNotifier {
-  SequencerProvider(this._engine) {
+  SequencerProvider(this._engine, this._clock) {
     _transport = Transport(() => _engine.framesProduced);
     _engine.onChunk = _scheduleChunk;
 
@@ -19,7 +25,13 @@ class SequencerProvider extends ChangeNotifier {
   }
 
   final AudioEngine _engine;
+  final ClockSync? _clock;
   late final Transport _transport;
+
+  int? _startAtServerMs;
+  int? _sharedAnchor;
+  double _anchorError = 0;
+  int _largeErrors = 0;
 
   final List<Track> tracks = [
     Track(trackNames[0], 16),
@@ -118,6 +130,8 @@ class SequencerProvider extends ChangeNotifier {
     _engine.allNotesOff();
     _song.clear();
     _songPosition = null;
+    _startAtServerMs = null;
+    _sharedAnchor = null;
     notifyListeners();
   }
 
@@ -269,6 +283,8 @@ class SequencerProvider extends ChangeNotifier {
   }
 
   void _scheduleChunk(int chunkStart, int chunkEnd) {
+    _correctAnchor(chunkStart);
+
     final loopEnd = _songPosition == null
         ? null
         : _transport.loopEndInChunk(chunkStart, chunkEnd);
@@ -368,5 +384,62 @@ class SequencerProvider extends ChangeNotifier {
         _engine.drumHit(track, frame, volume: tracks[track].volume * accent);
       }
     }
+  }
+
+  int? _frameFor(int serverMs) {
+    final now = _clock?.serverNowMicros;
+    if (now == null) return null;
+
+    return _engine.framesConsumed +
+        (serverMs * 1000 - now) * sampleRate ~/ 1000000;
+  }
+
+  void startAt(int startAt) {
+    final frame = _frameFor(startAt);
+    if (frame == null) return;
+
+    if (isPlaying) _engine.allNotesOff();
+    _transport.start(frame);
+
+    _startAtServerMs = startAt;
+    _sharedAnchor = frame;
+    _anchorError = 0;
+    _largeErrors = 0;
+  }
+
+  void _correctAnchor(int chunkStart) {
+    final startAt = _startAtServerMs;
+    final anchor = _transport.startFrame;
+    if (startAt == null || anchor == null) return;
+
+    final expected = _frameFor(startAt);
+    if (expected == null) return;
+
+    final error = expected - anchor;
+    if (error.abs() >= _snapFrames) {
+      _largeErrors++;
+      if (_largeErrors < 2) return;
+      _engine.allNotesOff();
+      _moveAnchor(error);
+      return;
+    }
+    _largeErrors = 0;
+
+    _anchorError = _anchorError * (1 - _alpha) + error * _alpha;
+    if (_anchorError.abs() < toleranceFrames) return;
+    if (_transport.stepAt(chunkStart - _maxNudgeFrames) !=
+        _transport.stepAt(chunkStart + _maxNudgeFrames)) {
+      return;
+    }
+
+    final nudge = _anchorError.round().clamp(-_maxNudgeFrames, _maxNudgeFrames);
+    _moveAnchor(nudge);
+  }
+
+  void _moveAnchor(int frames) {
+    _transport.nudgeAnchor(frames);
+    _sharedAnchor = _transport.startFrame;
+    _anchorError = 0;
+    _largeErrors = 0;
   }
 }
