@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:sequencer/models/classroom.dart';
+import 'package:sequencer/models/exercise_level.dart';
 import 'package:sequencer/models/profile.dart';
 import 'package:sequencer/models/role.dart';
+import 'package:sequencer/models/shared_pattern.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sequencer/models/pattern.dart';
 
 import 'dart:math';
 
@@ -15,6 +18,9 @@ const int maxClassroomNameLength = 40;
 const String _codeAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 const _timeoutDuration = Duration(seconds: 8);
+
+const maxExerciseTitleLength = 40;
+const maxExerciseDescriptionLength = 300;
 
 class ClassroomProvider extends ChangeNotifier {
   ClassroomProvider(this._uid);
@@ -38,6 +44,20 @@ class ClassroomProvider extends ChangeNotifier {
   String? get activeCode => _activeCode;
   Classroom? get activeClassroom => _activeClass;
   List<Profile> get students => _students;
+
+  List<SharedPattern> _exercise = [];
+  Map<String, (double, int)> _effort = {};
+  Set<String> _rated = {};
+
+  List<SharedPattern> get exercise => _exercise;
+
+  (double, int)? effort(String exerciseId) {
+    return _effort[exerciseId];
+  }
+
+  bool rated(String exerciseId) {
+    return _rated.contains(exerciseId);
+  }
 
   String nameOf(String code) {
     return _names[code] ?? code;
@@ -168,11 +188,20 @@ class ClassroomProvider extends ChangeNotifier {
     _activeCode = code;
     _activeClass = null;
     _students = [];
+    _exercise = [];
+    _effort = {};
+    _rated = {};
     _subscriptions.add(
       _db.ref("classrooms/$code/meta").onValue.listen(_onInfo),
     );
     _subscriptions.add(
       _db.ref("classrooms/$code/students").onValue.listen(_onStudents),
+    );
+    _subscriptions.add(
+      _db.ref("classrooms/$code/exercises").onValue.listen(_onExercises),
+    );
+    _subscriptions.add(
+      _db.ref("classrooms/$code/results").onValue.listen(_onResults),
     );
     notifyListeners();
   }
@@ -204,5 +233,80 @@ class ClassroomProvider extends ChangeNotifier {
       );
     }
     notifyListeners();
+  }
+
+  Future<bool> publish(
+    String node,
+    String title,
+    String description,
+    ExerciseLevel level,
+    String byName,
+    Pattern pattern,
+  ) async {
+    try {
+      await _db
+          .ref("classrooms/$_activeCode/$node")
+          .push()
+          .set({
+            'title': title.trim(),
+            'description': description.trim(),
+            'level': level.name,
+            'by': _uid,
+            'byName': byName,
+            'pattern': pattern.toJson(),
+          })
+          .timeout(_timeoutDuration);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  void _onExercises(DatabaseEvent event) {
+    _exercise = _parse(event.snapshot);
+    notifyListeners();
+  }
+
+  void _onResults(DatabaseEvent event) {
+    final effort = <String, (double, int)>{};
+    final rated = <String>{};
+    for (final exercise in event.snapshot.children) {
+      int sum = 0;
+      int count = 0;
+      for (final student in exercise.children) {
+        final value = student.child('effort').value;
+        if (value is int) {
+          sum += value;
+          count++;
+          if (student.key == _uid) rated.add(exercise.key!);
+        }
+      }
+      if (count > 0) effort[exercise.key!] = (sum / count, count);
+    }
+    _effort = effort;
+    _rated = rated;
+    notifyListeners();
+  }
+
+  List<SharedPattern> _parse(DataSnapshot snapshot) {
+    final items = <SharedPattern>[];
+    for (final child in snapshot.children) {
+      final pattern = child.child('pattern').value;
+      if (pattern is! Map) continue;
+      final title = child.child('title').value as String? ?? '';
+      items.add(
+        SharedPattern(
+          child.key!,
+          title,
+          child.child('description').value as String? ?? '',
+          ExerciseLevel.values.asNameMap()[child.child('level').value] ??
+              ExerciseLevel.easy,
+          Pattern.fromJson(title, pattern),
+          child.child('by').value as String? ?? '',
+          child.child('byName').value as String? ?? '',
+        ),
+      );
+    }
+    return items;
   }
 }
