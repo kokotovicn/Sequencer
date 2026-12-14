@@ -45,7 +45,7 @@ class AudioEngine {
     );
 
     ByteData sounFontData = await rootBundle.load(
-      'assets/soundfont/GeneralUser-GS.sf2',
+      'assets/soundfont/TimGM6mb.sf2',
     );
 
     ReceivePort receivePort = ReceivePort();

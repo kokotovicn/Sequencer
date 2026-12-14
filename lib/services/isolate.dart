@@ -112,7 +112,12 @@ void entry((SendPort, ByteData, List<ByteData>) args) {
         break;
 
       case SelectPreset():
-        synth.selectPreset(channel: command.channel, preset: command.preset);
+        synth.processMidiMessage(
+          channel: command.channel,
+          command: 0xC0,
+          data1: command.preset,
+          data2: 0,
+        );
         break;
 
       case SetChannelVolume():
